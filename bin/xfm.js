@@ -9,6 +9,7 @@
  * xfm create     交互式/非交互式创建站点脚手架
  * xfm clean      清理缓存与产物
  * xfm info       查看配置与主题信息
+ * xfm deploy     构建并部署（git 远程分支 / 本地目录）
  */
 
 const fs = require('fs');
@@ -328,7 +329,40 @@ async function cmdCreate(args) {
   await scaffold(args);
 }
 
-const COMMANDS = { build: cmdBuild, dev: cmdDev, new: cmdNew, clean: cmdClean, info: cmdInfo, create: cmdCreate, help };
+/* ------------------------------------------------------------------ */
+/* deploy                                                              */
+/* ------------------------------------------------------------------ */
+
+async function cmdDeploy(args) {
+  const root = path.resolve(args._[0] || process.cwd());
+  const config = await loadConfig(root);
+  const { runDeploy } = require('../lib/cli/deploy');
+
+  // 默认先构建（保证产物新鲜）；--no-build 直接部署现有 dist
+  if (!truthy(args['no-build'])) {
+    await cmdBuild(args);
+    console.log('');
+  }
+
+  console.log(`${logo} ${paint(C.dim, 'deploy')}`);
+  const res = await runDeploy({ root, config, args });
+
+  if (res.dryRun) {
+    console.log(`  ${paint(C.yellow, '◇')} 试运行（--dry-run），未做任何改动`);
+  }
+  if (res.type === 'git') {
+    console.log(`  ${paint(C.green, '✓')} 目标      ${paint(C.cyan, res.target)}`);
+    console.log(`  ${paint(C.green, '✓')} 提交      ${res.message}${res.sha ? paint(C.dim, ` (${res.sha})`) : ''}`);
+    if (!res.dryRun) console.log(`  ${paint(C.dim, '  产物已强推为该分支的最新提交（孤儿历史，只含静态文件）')}`);
+  } else {
+    console.log(`  ${paint(C.green, '✓')} 目标      ${paint(C.cyan, res.target)}`);
+    console.log(`  ${paint(C.green, '✓')} 变化      新增 ${res.copied}，更新 ${res.updated}，未变 ${res.unchanged}${res.deleted ? `，删除 ${res.deleted}` : ''}`);
+    if (!res.copied && !res.updated && !res.deleted) console.log(`  ${paint(C.dim, '  目标目录已是最新状态')}`);
+  }
+  console.log('');
+}
+
+const COMMANDS = { build: cmdBuild, dev: cmdDev, new: cmdNew, clean: cmdClean, info: cmdInfo, create: cmdCreate, deploy: cmdDeploy, help };
 
 // 别名：来自 Hexo 的使用习惯（hexo init / hexo generate / hexo server），
 // 让 npx xfm init 这类最自然的手势直接生效，而不是丢一份帮助就退出。
@@ -430,6 +464,7 @@ ${paint(C.bold, '命令')}
   create [目录]        创建新站点（--template=blog|docs）
   clean [目录]         清理 dist 与增量缓存
   info [目录]          查看站点配置
+  deploy [目录]        构建并部署：git 推远程分支 / local 同步本地目录
 
 ${paint(C.bold, '别名')}
   init = create        generate / gen = build        serve / server / preview = dev
@@ -448,6 +483,10 @@ ${paint(C.bold, '选项')}
   --slug=hello         new 的文件名，默认由标题生成
   --draft              new 时生成草稿（默认直接可发布）
   --force              new 时覆盖同名文件，而不是自动编号
+  --no-build           deploy 跳过构建，直接部署现有 dist
+  --dry-run            deploy 只打印计划，不做任何改动
+  --message=txt        deploy 的 git 提交信息（默认 xfm deploy + 当前时间）
+  --keep               deploy local 模式保留目标目录里的多余文件
   -h, --help           帮助
   -v, --version        显示版本号
 
@@ -460,6 +499,9 @@ ${paint(C.bold, '示例')}
   xfm new page about          # content/about.md      → /about/
   xfm new draft "写一半的想法"  # 带 draft: true，生产构建不输出
   xfm new page intro --dir=docs        # content/docs/intro.md → /docs/intro/
+
+  xfm deploy                            # 先 build，再按 deploy 配置发布
+  xfm deploy --dry-run                  # 只看计划不发布
 `);
   process.exit(code);
 }

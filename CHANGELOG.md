@@ -7,6 +7,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Versioning note: patches roll from `0.4.0` up to `0.4.99`, then the minor bumps
 to `0.5.0`; the cycle repeats (`0.5.1` … `0.5.99` → `0.6.0`).
 
+## [0.4.19] - 2026-11-29
+
+### Added
+
+- **`xfm deploy` command** — build and publish in one step, zero dependencies, driven by a
+  new `deploy` config block. Two target types: `type: 'git'` (with `repo` and optional
+  `branch`, default `gh-pages`) copies `dist` into a temp repo under `.xfm/deploy`, makes an
+  orphan commit containing only the built files, and force-pushes it to the remote branch
+  (classic GitHub Pages project-site flow; commit identity falls back automatically on
+  machines without `git user.name/email` configured); `type: 'local'` (with `dest`) syncs
+  `dist` to a local directory — changed files are rewritten, extraneous files deleted, and
+  empty directories pruned. Shared flags: `--dry-run` prints the plan without touching
+  anything, `--no-build` deploys the existing `dist` as-is, `--message=` overrides the git
+  commit message, and `--keep` preserves extraneous files in local mode. Validation errors
+  point at the exact config to add; a `dest` inside `outDir` is rejected.
+
 ## [0.4.18] - 2026-11-22
 
 ### Added

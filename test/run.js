@@ -2701,6 +2701,168 @@ async function testExtras() {
   }
 }
 
+/* ---------------- deploy ---------------- */
+async function testDeploy() {
+  console.log('\ndeploy 命令');
+  const { runDeploy, normalizeDeploy, syncLocal, deployGit } = require('../lib/cli/deploy');
+
+  await test('normalizeDeploy：缺配置给示例提示', () => {
+    assert.throws(() => normalizeDeploy(undefined), /deploy: \{ type: 'git'/);
+  });
+
+  await test('normalizeDeploy：未知类型 / 缺 repo / 缺 dest', () => {
+    assert.throws(() => normalizeDeploy({ type: 'ftp' }), /可用：git/);
+    assert.throws(() => normalizeDeploy({ type: 'git' }), /deploy\.repo/);
+    assert.throws(() => normalizeDeploy({ type: 'local' }), /deploy\.dest/);
+    const t = normalizeDeploy({ type: 'git', repo: 'x' });
+    assert.strictEqual(t.branch, 'gh-pages', 'branch 默认 gh-pages');
+    const l = normalizeDeploy({ type: 'local', dest: '/tmp/x' });
+    assert.strictEqual(l.type, 'local');
+  });
+
+  await test('syncLocal：新增/更新/删除/未变 四类计数', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-dep-'));
+    try {
+      const src = path.join(dir, 'src');
+      const dest = path.join(dir, 'dest');
+      fs.mkdirSync(path.join(src, 'sub'), { recursive: true });
+      fs.writeFileSync(path.join(src, 'a.txt'), 'v1');
+      fs.writeFileSync(path.join(src, 'sub', 'b.txt'), 'bbb');
+      fs.mkdirSync(dest, { recursive: true });
+      fs.writeFileSync(path.join(dest, 'a.txt'), 'old'); // 待更新
+      fs.writeFileSync(path.join(dest, 'extra.txt'), 'x'); // 待删除
+
+      const r1 = await syncLocal(src, dest);
+      assert.deepStrictEqual(
+        { copied: r1.copied, updated: r1.updated, deleted: r1.deleted, unchanged: r1.unchanged },
+        { copied: 1, updated: 1, deleted: 1, unchanged: 0 }
+      );
+      assert.strictEqual(fs.readFileSync(path.join(dest, 'a.txt'), 'utf8'), 'v1');
+      assert.strictEqual(fs.readFileSync(path.join(dest, 'sub', 'b.txt'), 'utf8'), 'bbb');
+      assert.ok(!fs.existsSync(path.join(dest, 'extra.txt')), '多余文件没删掉');
+
+      // 第二次全量一致；extra 目录也该被清空
+      const r2 = await syncLocal(src, dest);
+      assert.strictEqual(r2.unchanged, 2, '第二次应全部未变');
+      assert.strictEqual(r2.copied + r2.updated + r2.deleted, 0);
+      assert.ok(!fs.existsSync(path.join(dest, 'extra.txt')));
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  await test('syncLocal：dry-run 不落盘、keep 保留多余文件', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-dep-'));
+    try {
+      const src = path.join(dir, 'src');
+      const dest = path.join(dir, 'dest');
+      fs.mkdirSync(src, { recursive: true });
+      fs.writeFileSync(path.join(src, 'a.txt'), 'v1');
+      fs.mkdirSync(dest, { recursive: true });
+      fs.writeFileSync(path.join(dest, 'old.txt'), 'x');
+
+      const r = await syncLocal(src, dest, { dryRun: true });
+      assert.strictEqual(r.copied, 1);
+      assert.strictEqual(r.deleted, 1);
+      assert.ok(fs.existsSync(path.join(dest, 'old.txt')), 'dry-run 不应删除文件');
+      assert.ok(!fs.existsSync(path.join(dest, 'a.txt')), 'dry-run 不应写入文件');
+
+      await syncLocal(src, dest, { keep: true });
+      assert.ok(fs.existsSync(path.join(dest, 'old.txt')), 'keep 模式保留多余文件');
+      assert.ok(fs.existsSync(path.join(dest, 'a.txt')), 'keep 模式仍然写入新文件');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  await test('deployGit：孤儿提交推到本地裸仓库', async function () {
+    const { execFileSync } = require('child_process');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-gitdep-'));
+    try {
+      const root = path.join(dir, 'site');
+      const dist = path.join(root, 'dist');
+      const bare = path.join(dir, 'remote.git');
+      fs.mkdirSync(path.join(dist, 'assets'), { recursive: true });
+      fs.writeFileSync(path.join(dist, 'index.html'), '<h1>hi</h1>');
+      fs.writeFileSync(path.join(dist, 'assets', 'a.css'), 'body{}');
+      execFileSync('git', ['init', '--bare', bare], { stdio: 'pipe' });
+
+      const res = await deployGit({
+        root,
+        dist,
+        repo: bare.replace(/\\/g, '/'),
+        branch: 'gh-pages',
+        message: 'test deploy',
+      });
+      assert.ok(res.pushed, '应已推送');
+      assert.ok(res.sha, '应有提交号');
+
+      const subject = execFileSync('git', ['--git-dir', bare, 'log', '-1', '--format=%s', 'gh-pages'], { encoding: 'utf8' }).trim();
+      assert.strictEqual(subject, 'test deploy');
+      const tree = execFileSync('git', ['--git-dir', bare, 'ls-tree', '-r', '--name-only', 'gh-pages'], { encoding: 'utf8' });
+      assert.ok(tree.includes('index.html') && tree.includes('assets/a.css'), '产物没进提交：' + tree);
+      // 站点源码不能混进来（孤儿历史只含 dist 内容）
+      assert.ok(!tree.includes('content/'), '孤儿提交里不应有站点源码');
+      assert.ok(!fs.existsSync(path.join(root, '.xfm', 'deploy')), '临时仓库没清理');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  await test('deployGit：dry-run 只做本地提交不推送', async function () {
+    const { execFileSync } = require('child_process');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-gitdep-'));
+    try {
+      const root = path.join(dir, 'site');
+      const dist = path.join(root, 'dist');
+      const bare = path.join(dir, 'remote.git');
+      fs.mkdirSync(dist, { recursive: true });
+      fs.writeFileSync(path.join(dist, 'index.html'), 'x');
+      execFileSync('git', ['init', '--bare', bare], { stdio: 'pipe' });
+
+      const res = await deployGit({ root, dist, repo: bare.replace(/\\/g, '/'), branch: 'gh-pages', dryRun: true });
+      assert.strictEqual(res.pushed, false, 'dry-run 不应推送');
+      assert.ok(!fs.existsSync(path.join(root, '.xfm', 'deploy')), 'dry-run 也要清理临时仓库');
+      let hasBranch = true;
+      try {
+        execFileSync('git', ['--git-dir', bare, 'rev-parse', 'gh-pages'], { stdio: 'pipe' });
+      } catch {
+        hasBranch = false;
+      }
+      assert.ok(!hasBranch, 'dry-run 后远程不应有分支');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  await test('runDeploy：local 端到端 + 空产物报错 + dest 在 dist 内报错', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-rundep-'));
+    try {
+      const dist = path.join(root, 'dist');
+      fs.mkdirSync(dist, { recursive: true });
+      fs.writeFileSync(path.join(dist, 'index.html'), '<p>hi</p>');
+      const config = { outDir: 'dist', deploy: { type: 'local', dest: 'out' } };
+
+      const res = await runDeploy({ root, config, args: {} });
+      assert.strictEqual(res.type, 'local');
+      assert.strictEqual(res.copied, 1);
+      assert.strictEqual(fs.readFileSync(path.join(root, 'out', 'index.html'), 'utf8'), '<p>hi</p>');
+
+      // --no-build 场景下 dist 为空要明确报错
+      fs.rmSync(dist, { recursive: true, force: true });
+      await assert.rejects(() => runDeploy({ root, config, args: { 'no-build': true } }), /输出目录为空/);
+      fs.mkdirSync(dist, { recursive: true });
+      fs.writeFileSync(path.join(dist, 'index.html'), '<p>hi</p>');
+
+      // dest 指向 dist 内部要拒绝
+      const bad = { outDir: 'dist', deploy: { type: 'local', dest: 'dist/inner' } };
+      await assert.rejects(() => runDeploy({ root, config: bad, args: {} }), /不能在输出目录内部/);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+}
+
 (async () => {
   const t0 = performance.now();
   await testMarkdown();
@@ -2709,6 +2871,7 @@ async function testExtras() {
   await testBuild();
   await testConsistency();
   await testExtras();
+  await testDeploy();
   const ms = (performance.now() - t0).toFixed(0);
 
   console.log(`\n${passed} 通过，${failed} 失败（${ms}ms）\n`);
