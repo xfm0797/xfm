@@ -7,6 +7,28 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Versioning note: patches roll from `0.4.0` up to `0.4.99`, then the minor bumps
 to `0.5.0`; the cycle repeats (`0.5.1` … `0.5.99` → `0.6.0`).
 
+## [0.4.21] - 2026-12-06
+
+### Fixed
+
+- **`git commit` fallback no longer swallows real errors**: the fallback commit identity was
+  previously retried for *every* commit failure, hiding pre-commit hook failures, disk-full
+  errors and other genuine problems behind a second (also failing) commit. It now retries
+  only when git's stderr actually reports a missing `user.name` / `user.email` identity.
+- **`syncLocal` no longer loads whole large files into memory**: files above 1 MB are now
+  compared in 64 KB streaming chunks instead of `readFile()`-ing both sides into buffers.
+  Memory use is constant regardless of file size, and the first differing chunk short-circuits.
+- **Concurrent deploys are blocked**: a `.xfm/deploy.lock` file lock (with stale-pid cleanup)
+  ensures only one deploy runs per site at a time, so two simultaneous runs can no longer
+  delete each other's temp repo or clobber the same destination.
+
+### Added
+
+- **`xfm info` now shows the effective `deploy` target** — `git → repo#branch`,
+  `local → /absolute/path` (with a keep-files marker), or "未配置" — so config mistakes can
+  be diagnosed without opening `xfm.config.mjs`.
+- Four regression tests covering the above (195 tests total).
+
 ## [0.4.20] - 2026-12-06
 
 ### Fixed

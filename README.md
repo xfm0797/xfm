@@ -113,7 +113,7 @@ npm i -g xfmpress      # then use the xfm command (Node >= 18)
 | `xfm build [dir]` | Production build. `--incremental` enables cache; `--drafts` / `--no-drafts` override draft config. `--scheduled` / `--no-scheduled` include or exclude posts whose `date` is in the future. `--dev` remains a compatibility alias for `--incremental`. Aliases: `generate`, `gen` |
 | `xfm new [layout] "Title"` | New content — `post` (default) / `page` / `draft`; `--dir= --slug= --layout= --draft --force`, duplicate titles auto-number |
 | `xfm deploy [dir]` | Build and deploy per the `deploy` config: `type: 'git'` force-pushes `dist` as an orphan commit to a remote branch (GitHub Pages style), `type: 'local'` syncs `dist` to a local directory **outside the site** (copy changed, delete extraneous). `--no-build` deploys the existing `dist`; `--dry-run` skips the build and prints the plan only; `--message=` sets the commit message; `--force` confirms pushing to a source branch (`main` / `master` / `trunk`); `--keep` keeps extraneous files in local mode |
-| `xfm clean` / `xfm info` | Clean output / show config |
+| `xfm clean` / `xfm info` | Clean output / show config (including the effective `deploy` target) |
 
 Every flag, exit code and alias: [CLI chapter](https://doc.lovou.pw/docs/xfmpress/cli/).
 

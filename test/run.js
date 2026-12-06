@@ -2959,6 +2959,83 @@ async function testDeploy() {
     assert.strictEqual(shouldBuild({ 'dry-run': true }), false, '--dry-run 跳过');
     assert.strictEqual(shouldBuild({ 'no-build': 'true', 'dry-run': true }), false, '字符串 true 也跳过');
   });
+
+  await test('isIdentityError：只识别身份错误，不吞 hook / 磁盘满', () => {
+    const { isIdentityError } = require('../lib/cli/deploy');
+    assert.strictEqual(isIdentityError({ stderr: 'Author identity unknown\nhint: Please tell me who you are' }), true);
+    assert.strictEqual(isIdentityError({ stderr: ' fatal: unable to auto-detect email address ' }), true);
+    assert.strictEqual(isIdentityError({ stderr: '请告诉我你是谁。' }), true);
+    assert.strictEqual(isIdentityError({ stderr: 'error: failed to run pre-commit hook' }), false);
+    assert.strictEqual(isIdentityError({ stderr: 'fatal: write error: No space left on device' }), false);
+    assert.strictEqual(isIdentityError({ stderr: '', message: '权限不足' }), false);
+  });
+
+  await test('streamSame / fileChanged：大文件流式比对，内容一致不误判', async () => {
+    const { streamSame, fileChanged, STREAM_THRESHOLD } = require('../lib/cli/deploy');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-stream-'));
+    try {
+      const a = path.join(dir, 'a.bin');
+      const b = path.join(dir, 'b.bin');
+      // 1.5MB 数据，走的正是流式分支
+      const big = Buffer.alloc(STREAM_THRESHOLD + 500 * 1024, 0x5a);
+      fs.writeFileSync(a, big);
+      fs.writeFileSync(b, big);
+      assert.strictEqual(await streamSame(a, b), true, '相同内容应判定一致');
+      assert.strictEqual(await fileChanged(a, b), false, 'fileChanged 不应误报变化');
+
+      // 改末尾一个字节：size 不变，必须靠内容比对发现
+      big[big.length - 1] = 0x11;
+      fs.writeFileSync(b, big);
+      assert.strictEqual(await streamSame(a, b), false, '末尾差异应被检出');
+      assert.strictEqual(await fileChanged(a, b), true, 'size 相同但内容不同应判定变化');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  await test('acquireLock：并发拒绝、陈旧锁自动清理、释放幂等', async () => {
+    const { acquireLock } = require('../lib/cli/deploy');
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-lock-'));
+    try {
+      const release = await acquireLock(root);
+      await assert.rejects(() => acquireLock(root), /另一个 deploy 正在运行/, '同进程重复拿锁应拒绝');
+      await release();
+      await release(); // 幂等
+
+      // 陈旧锁：写一个已退出的 pid（用不存在的极大值）
+      const file = path.join(root, '.xfm', 'deploy.lock');
+      fs.writeFileSync(file, '2147483647');
+      const release2 = await acquireLock(root);
+      const pid = fs.readFileSync(file, 'utf8').trim();
+      assert.strictEqual(pid, String(process.pid), '陈旧锁应被接管并写入当前 pid');
+      await release2();
+      assert.ok(!fs.existsSync(file), '释放后锁文件应删除');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  await test('xfm info：显示 deploy 目标（git / local / 未配置）', () => {
+    const { execFileSync } = require('child_process');
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-info-'));
+    try {
+      const runInfo = () => execFileSync(process.execPath, [BIN, 'info', root], { encoding: 'utf8' });
+      fs.writeFileSync(path.join(root, 'xfm.config.mjs'), 'export default {};\n');
+      assert.match(runInfo(), /部署.*未配置/);
+
+      fs.writeFileSync(path.join(root, 'xfm.config.mjs'),
+        "export default { deploy: { type: 'git', repo: 'git@github.com:u/r.git' } };\n");
+      assert.match(runInfo(), /部署.*git → git@github\.com:u\/r\.git#gh-pages/);
+
+      fs.writeFileSync(path.join(root, 'xfm.config.mjs'),
+        "export default { deploy: { type: 'local', dest: '../deploy-out', keep: true } };\n");
+      const out = runInfo();
+      assert.match(out, /部署.*local → /);
+      assert.match(out, /deploy-out.*保留多余文件/, '应显示解析后的绝对路径与 keep 标记');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
 }
 
 (async () => {

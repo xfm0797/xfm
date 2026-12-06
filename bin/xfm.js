@@ -317,6 +317,17 @@ async function cmdInfo(args) {
         : paint(C.dim, '无（npm i -D xfm-plugin-xxx 按需安装）')
     }`
   );
+  // 部署目标：配置排错时常要确认实际生效的 repo / dest，别让人翻配置文件
+  const dep = config.deploy;
+  if (!dep || !dep.type) {
+    console.log(`  部署      ${paint(C.dim, '未配置（xfm deploy 需要 deploy 字段）')}`);
+  } else if (dep.type === 'git') {
+    console.log(`  部署      git → ${dep.repo}#${dep.branch || 'gh-pages'}`);
+  } else if (dep.type === 'local') {
+    console.log(`  部署      local → ${path.resolve(root, dep.dest)}${dep.keep ? '（保留多余文件）' : ''}`);
+  } else {
+    console.log(`  部署      ${paint(C.yellow, `未知类型 ${dep.type}`)}`);
+  }
   console.log(`  Node      ${process.version}  (${require('os').cpus().length} 核)\n`);
 }
 
