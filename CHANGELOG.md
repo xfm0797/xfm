@@ -7,6 +7,26 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Versioning note: patches roll from `0.4.0` up to `0.4.99`, then the minor bumps
 to `0.5.0`; the cycle repeats (`0.5.1` … `0.5.99` → `0.6.0`).
 
+## [0.4.20] - 2026-12-06
+
+### Fixed
+
+- **`xfm deploy` safety guards** — local deployment would delete everything in `dest` that
+  wasn't in `dist`, so a typo such as `dest: '.'` could wipe the site's own source and
+  content (99 files in the smoke test). `dest` is now rejected when it points at the site
+  root, any ancestor or descendant of it, the filesystem root, or the user home directory;
+  the error message explains where to point instead. `outDir` is likewise rejected if it
+  resolves to the site root or into `.xfm/` (the latter could make git deployment copy its
+  own temp repo recursively). Git deployment now refuses to force-push `main` / `master` /
+  `trunk` without an explicit `--force`, and refuses a local `repo` pointing at the site
+  itself. Finally, `--dry-run` now skips the build as documented — previously it still
+  rewrote `dist` and the incremental cache while claiming "no changes were made".
+
+### Added
+
+- `--force` flag for `xfm deploy` to confirm pushing to a source branch.
+- Five regression tests for the guards above (191 tests total).
+
 ## [0.4.19] - 2026-11-29
 
 ### Added

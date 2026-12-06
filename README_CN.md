@@ -111,7 +111,7 @@ npm i -g xfmpress      # 全局安装，然后直接使用 xfm 命令（Node ≥
 | `xfm dev [目录]` | 开发服务器（`--port=`），别名 `serve` / `server` / `preview` |
 | `xfm build [目录]` | 生产构建；`--incremental` 启用缓存，`--drafts` / `--no-drafts` 覆盖草稿配置；`--scheduled` / `--no-scheduled` 纳入或排除 `date` 在未来的文章；`--dev` 是 `--incremental` 的兼容别名。别名 `generate` / `gen` |
 | `xfm new [布局] "标题"` | 新建内容：`post` 文章（默认）/ `page` 页面 / `draft` 草稿；`--dir= --slug= --layout= --draft --force`，同名自动追加编号 |
-| `xfm deploy [目录]` | 按 `deploy` 配置构建并部署：`type: 'git'` 把 dist 做成孤儿提交强推到远程分支（GitHub Pages 玩法），`type: 'local'` 把 dist 同步到本地目录（变化覆盖、多余删除）。`--no-build` 直接部署现有产物；`--dry-run` 只打印计划；`--message=` 自定义提交信息；`--keep` 保留目标目录里的多余文件 |
+| `xfm deploy [目录]` | 按 `deploy` 配置构建并部署：`type: 'git'` 把 dist 做成孤儿提交强推到远程分支（GitHub Pages 玩法），`type: 'local'` 把 dist 同步到**站点之外**的本地目录（变化覆盖、多余删除）。`--no-build` 直接部署现有产物；`--dry-run` 跳过构建、只打印计划；`--message=` 自定义提交信息；`--force` 确认强推 `main` / `master` / `trunk` 等源码分支；`--keep` 保留目标目录里的多余文件 |
 | `xfm clean` / `xfm info` | 清理产物 / 查看配置 |
 
 每个参数、退出码与别名见 [命令行](https://doc.lovou.pw/docs/xfmpress/cli/)。

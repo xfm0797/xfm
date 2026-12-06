@@ -2841,12 +2841,15 @@ async function testDeploy() {
       const dist = path.join(root, 'dist');
       fs.mkdirSync(dist, { recursive: true });
       fs.writeFileSync(path.join(dist, 'index.html'), '<p>hi</p>');
-      const config = { outDir: 'dist', deploy: { type: 'local', dest: 'out' } };
+      // 目标必须在站点之外（安全规则），用与 root 同级的兄弟目录
+      const destRel = '../' + path.basename(root) + '-out';
+      const destAbs = path.resolve(root, destRel);
+      const config = { outDir: 'dist', deploy: { type: 'local', dest: destRel } };
 
       const res = await runDeploy({ root, config, args: {} });
       assert.strictEqual(res.type, 'local');
       assert.strictEqual(res.copied, 1);
-      assert.strictEqual(fs.readFileSync(path.join(root, 'out', 'index.html'), 'utf8'), '<p>hi</p>');
+      assert.strictEqual(fs.readFileSync(path.join(destAbs, 'index.html'), 'utf8'), '<p>hi</p>');
 
       // --no-build 场景下 dist 为空要明确报错
       fs.rmSync(dist, { recursive: true, force: true });
@@ -2857,9 +2860,104 @@ async function testDeploy() {
       // dest 指向 dist 内部要拒绝
       const bad = { outDir: 'dist', deploy: { type: 'local', dest: 'dist/inner' } };
       await assert.rejects(() => runDeploy({ root, config: bad, args: {} }), /不能在输出目录内部/);
+
+      // 清理站点外的部署目标
+      fs.rmSync(destAbs, { recursive: true, force: true });
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
+  });
+
+  await test('runDeploy：危险 dest 一律拒绝（站点根/父级/内部/系统根/home）', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-safe-'));
+    try {
+      const dist = path.join(root, 'dist');
+      fs.mkdirSync(dist, { recursive: true });
+      fs.writeFileSync(path.join(dist, 'index.html'), 'x');
+      const withDest = (dest) => ({ outDir: 'dist', deploy: { type: 'local', dest } });
+
+      for (const dest of ['.', './', 'content', '../', '..']) {
+        await assert.rejects(
+          () => runDeploy({ root, config: withDest(dest), args: {} }),
+          /deploy\.dest 不能指向站点目录/,
+          `dest=${dest} 应被拒绝`
+        );
+      }
+      // 系统根与用户主目录（用绝对路径，避免各平台盘符差异）
+      await assert.rejects(
+        () => runDeploy({ root, config: withDest(path.parse(root).root), args: {} }),
+        /deploy\.dest 不能指向站点目录/,
+        '文件系统根应被拒绝'
+      );
+      await assert.rejects(
+        () => runDeploy({ root, config: withDest(os.homedir()), args: {} }),
+        /deploy\.dest 不能指向站点目录/,
+        '用户主目录应被拒绝'
+      );
+      // 站点安全：一个源文件都不能丢
+      const marker = path.join(root, 'xfm.config.mjs');
+      fs.writeFileSync(marker, 'export default {}');
+      for (const dest of ['.', '..']) {
+        try { await runDeploy({ root, config: withDest(dest), args: {} }); } catch { /* 预期拒绝 */ }
+      }
+      assert.ok(fs.existsSync(marker), '安全校验失败时也不应删除源码');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  await test('runDeploy：git 源码分支需 --force；repo 不能指向站点自身', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-guard-'));
+    try {
+      const dist = path.join(root, 'dist');
+      fs.mkdirSync(dist, { recursive: true });
+      fs.writeFileSync(path.join(dist, 'index.html'), 'x');
+      const cfg = (extra) => ({ outDir: 'dist', deploy: Object.assign({ type: 'git', repo: 'git@github.com:u/r.git' }, extra) });
+
+      for (const branch of ['main', 'master', 'trunk', 'MAIN']) {
+        await assert.rejects(
+          () => runDeploy({ root, config: cfg({ branch }), args: {} }),
+          /通常是源码分支/,
+          `branch=${branch} 应要求 --force`
+        );
+      }
+      // 自定义分支（gh-pages）不应被拦
+      const res = await runDeploy({ root, config: cfg({ branch: 'gh-pages' }), args: { 'dry-run': true } });
+      assert.strictEqual(res.pushed, false, 'dry-run 不应推送');
+
+      // 本地 repo 指向站点自身要拒绝（远程 URL 不查路径）
+      await assert.rejects(
+        () => runDeploy({ root, config: cfg({ repo: '.', branch: 'gh-pages' }), args: {} }),
+        /指向站点自身/
+      );
+      await assert.rejects(
+        () => runDeploy({ root, config: cfg({ repo: './.git', branch: 'gh-pages' }), args: {} }),
+        /指向站点自身/
+      );
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  await test('runDeploy：outDir 为站点根或 .xfm 内部时拒绝', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-out-'));
+    try {
+      const config = { outDir: '.', deploy: { type: 'local', dest: '../safe-out' } };
+      await assert.rejects(() => runDeploy({ root, config, args: {} }), /outDir 不能是站点根目录/);
+
+      const config2 = { outDir: '.xfm/cache', deploy: { type: 'local', dest: '../safe-out' } };
+      await assert.rejects(() => runDeploy({ root, config: config2, args: {} }), /outDir 不能是站点根目录/);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  await test('shouldBuild：dry-run / no-build 跳过构建', () => {
+    const { shouldBuild } = require('../lib/cli/deploy');
+    assert.strictEqual(shouldBuild({}), true, '默认要构建');
+    assert.strictEqual(shouldBuild({ 'no-build': true }), false, '--no-build 跳过');
+    assert.strictEqual(shouldBuild({ 'dry-run': true }), false, '--dry-run 跳过');
+    assert.strictEqual(shouldBuild({ 'no-build': 'true', 'dry-run': true }), false, '字符串 true 也跳过');
   });
 }
 

@@ -336,10 +336,11 @@ async function cmdCreate(args) {
 async function cmdDeploy(args) {
   const root = path.resolve(args._[0] || process.cwd());
   const config = await loadConfig(root);
-  const { runDeploy } = require('../lib/cli/deploy');
+  const { runDeploy, shouldBuild } = require('../lib/cli/deploy');
 
-  // 默认先构建（保证产物新鲜）；--no-build 直接部署现有 dist
-  if (!truthy(args['no-build'])) {
+  // 默认先构建（保证产物新鲜）；--no-build / --dry-run 跳过构建：
+  // dry-run 承诺不改动任何东西，构建会重写 dist 与缓存，所以只看现有产物。
+  if (shouldBuild(args)) {
     await cmdBuild(args);
     console.log('');
   }
@@ -484,7 +485,8 @@ ${paint(C.bold, '选项')}
   --draft              new 时生成草稿（默认直接可发布）
   --force              new 时覆盖同名文件，而不是自动编号
   --no-build           deploy 跳过构建，直接部署现有 dist
-  --dry-run            deploy 只打印计划，不做任何改动
+  --dry-run            deploy 跳过构建，只打印计划，不做任何改动
+  --force              deploy 确认强推 main / master / trunk 等源码分支
   --message=txt        deploy 的 git 提交信息（默认 xfm deploy + 当前时间）
   --keep               deploy local 模式保留目标目录里的多余文件
   -h, --help           帮助
