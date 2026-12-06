@@ -9,6 +9,8 @@ to `0.5.0`; the cycle repeats (`0.5.1` … `0.5.99` → `0.6.0`).
 
 ## [Unreleased]
 
+## [0.4.24] - 2026-12-06
+
 ### Added
 
 - **New built-in `nav` theme**: a fresh link-directory theme with gradient hero, instant
@@ -18,6 +20,7 @@ to `0.5.0`; the cycle repeats (`0.5.1` … `0.5.99` → `0.6.0`).
   plus a comments-based guestbook. See `themes/nav/README.md` and `examples/nav/`.
 - **Comments plugin supports standalone pages**: front-matter `comments: true` explicitly
   mounts the guestbook on a `type: page` page (used by the nav theme's submit page).
+- **`xfm-plugin-comments` 0.4.18** — ships the standalone-page guestbook support.
 
 ## [0.4.23] - 2026-12-06
 
