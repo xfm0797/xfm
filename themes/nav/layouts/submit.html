@@ -1,0 +1,85 @@
+{% extend "base.html" %}
+{% block title %}提交网址 · {{ site.title }}{% endblock %}
+{% block main %}
+<div class="wrap inner-page">
+  <section class="page-hero">
+    <p class="eyebrow"><span class="eyebrow-dot"></span> 推荐好站</p>
+    <h1>提交一个网站</h1>
+    <p>你发现的宝藏站点，也值得被更多人看见。填写下面的信息，我们会尽快审核。</p>
+  </section>
+
+  <div class="apply-layout">
+    <form class="apply-form" id="apply-form" method="post"
+          action="{{ site.submit.action }}"
+          data-mailto="{{ site.submit.email }}">
+      <div class="field-row">
+        <label class="field">
+          <span>网站名称 <em>*</em></span>
+          <input name="name" type="text" maxlength="60" required placeholder="例如：某站导航">
+        </label>
+        <label class="field">
+          <span>网站地址 <em>*</em></span>
+          <input name="url" type="url" required placeholder="https://example.com">
+        </label>
+      </div>
+
+      <div class="field-row">
+        <label class="field">
+          <span>推荐分类 <em>*</em></span>
+          <select name="category" required>
+            <option value="">请选择分类</option>
+            {% set options = site.links %}
+            {% if not options %}{% set options = site.data.nav %}{% endif %}
+            {% if not options %}{% set options = site.data.links.groups %}{% endif %}
+            {% if not options %}{% set options = site.data.links %}{% endif %}
+            {% for g in options %}<option value="{{ g.name }}">{{ g.name }}</option>{% endfor %}
+            <option value="其他">其他</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>联系邮箱</span>
+          <input name="email" type="email" placeholder="用于接收审核结果（可不填）">
+        </label>
+      </div>
+
+      <label class="field">
+        <span>一句话介绍 <em>*</em></span>
+        <textarea name="description" rows="4" maxlength="300" required placeholder="这个网站是做什么的？好在哪里？"></textarea>
+        <small class="field-hint">请尽量具体，方便我们判断和撰写卡片描述。</small>
+      </label>
+
+      <div class="form-bottom">
+        <p class="form-note" id="form-note">带 <em>*</em> 为必填项。提交即表示同意我们收录并在本站展示以上信息。</p>
+        <button class="cta-btn" type="submit">提交申请 <span aria-hidden="true">→</span></button>
+      </div>
+    </form>
+
+    <aside class="apply-side">
+      <section class="side-card">
+        <h2>怎样的站点更容易通过？</h2>
+        <ul class="check-list">
+          <li><span aria-hidden="true">✓</span> 内容原创、长期维护</li>
+          <li><span aria-hidden="true">✓</span> 页面整洁，无强制弹窗</li>
+          <li><span aria-hidden="true">✓</span> 可以正常访问，无需登录</li>
+          <li><span aria-hidden="true">✕</span> 广告聚合、镜像站、违法内容</li>
+        </ul>
+      </section>
+      <section class="side-card soft">
+        <h2>也可以直接留言</h2>
+        <p>不方便填表？在下面留一句话，写下网址和推荐理由就行。</p>
+        <a class="side-link" href="#comments">跳到留言区 ↓</a>
+      </section>
+    </aside>
+  </div>
+
+  <section class="comments-section" id="comments">
+    <div class="section-title">
+      <span class="section-mark" aria-hidden="true"></span>
+      <h2>留言给站长</h2>
+    </div>
+    <p class="comments-lead">网站没通过审核、想纠错，或者只是想打个招呼，都可以在这里说。</p>
+    <div class="comment-slot" data-xfm-comments></div>
+    {% if not site.comments %}<p class="comment-hint">留言区需要安装 <code>xfm-plugin-comments</code> 并配置评论服务后才会显示。</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

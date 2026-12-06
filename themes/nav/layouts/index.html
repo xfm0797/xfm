@@ -1,0 +1,101 @@
+{% extend "base.html" %}
+{% block title %}{{ site.title }}{% endblock %}
+
+{% block main %}
+{# 支持三种数据源：站点配置 site.links、data/nav.json、data/links.json（数组或 groups 字段） #}
+{% set groups = site.links %}
+{% if not groups %}{% set groups = site.data.nav %}{% endif %}
+{% if not groups %}{% set groups = site.data.links.groups %}{% endif %}
+{% if not groups %}{% set groups = site.data.links %}{% endif %}
+{% set linkCount = 0 %}
+{% for g in groups %}{% set linkCount = linkCount + g.links.length %}{% endfor %}
+
+<section class="hero">
+  <div class="hero-glow hero-glow-a" aria-hidden="true"></div>
+  <div class="hero-glow hero-glow-b" aria-hidden="true"></div>
+  <div class="wrap hero-inner">
+    <p class="eyebrow"><span class="eyebrow-dot"></span> 精选收录 · 持续更新</p>
+    <h1>{{ site.title }}</h1>
+    {% if site.description %}<p class="hero-desc">{{ site.description }}</p>{% endif %}
+
+    <div class="hero-search">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="nav-search" type="search" placeholder="搜索网站名称、描述或分类…" autocomplete="off" aria-label="搜索网站">
+      <kbd>/</kbd>
+    </div>
+
+    <div class="hero-meta">
+      <span><strong>{{ linkCount }}</strong> 个精选站点</span>
+      <span class="meta-sep" aria-hidden="true"></span>
+      <span><strong>{{ groups | length }}</strong> 个分类</span>
+      <span class="meta-sep" aria-hidden="true"></span>
+      <button class="text-btn" id="random-link" type="button">随机逛逛 →</button>
+    </div>
+  </div>
+</section>
+
+<div class="wrap nav-body" id="nav-body">
+  {% if groups.length %}
+  <div class="filter-bar" id="filter-bar" role="group" aria-label="按分类筛选">
+    <button class="chip active" type="button" data-filter="all">全部 <span>{{ linkCount }}</span></button>
+    {% for g in groups %}<button class="chip" type="button" data-filter="g{{ loop.index0 }}">{{ g.name }}</button>{% endfor %}
+  </div>
+
+  <div id="empty-state" class="empty-state" hidden>
+    <div class="empty-icon" aria-hidden="true">⌕</div>
+    <h2>没有找到匹配的站点</h2>
+    <p>换个关键词试试，或者 <a href="{{ site.submit.url | default('/submit/') }}">推荐一个好站</a>。</p>
+  </div>
+
+  {% for group in groups %}
+  {% set gi = loop.index0 %}
+  <section class="link-group" id="group-{{ gi }}" data-group="g{{ gi }}">
+    <div class="group-head">
+      <span class="group-icon" aria-hidden="true">{{ group.icon | default('✦') }}</span>
+      <div>
+        <h2>{{ group.name }}</h2>
+        {% if group.description %}<p>{{ group.description }}</p>{% endif %}
+      </div>
+      <span class="group-count">{{ group.links | length }} 个站点</span>
+    </div>
+
+    <div class="link-grid">
+      {% for link in group.links %}
+      {% set hue = (gi * 71 + loop.index0 * 43) % 360 %}
+      <a class="link-card" href="{{ link.url }}" target="_blank" rel="noopener noreferrer"
+         data-search="{{ link.name }} {{ link.desc }} {{ group.name }}"
+         style="--hue:{{ hue }}">
+        <span class="link-logo">
+          {% if link.icon %}
+            {% if link.icon.indexOf('http') == 0 %}<img src="{{ link.icon }}" alt="" loading="lazy" referrerpolicy="no-referrer">
+            {% else %}<span class="logo-text">{{ link.icon }}</span>{% endif %}
+          {% else %}<span class="logo-text">{{ link.name.charAt(0) }}</span>{% endif %}
+        </span>
+        <span class="link-info">
+          <span class="link-name">{{ link.name }}</span>
+          <span class="link-desc">{{ link.desc }}</span>
+        </span>
+        <svg class="link-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+
+  <section class="cta-panel">
+    <div>
+      <p class="eyebrow">一起把列表变更好</p>
+      <h2>发现了一个值得收藏的网站？</h2>
+      <p>提交给我们，审核通过后它就会出现在这里。</p>
+    </div>
+    <a class="cta-btn" href="{{ site.submit.url | default('/submit/') }}">提交网址 <span aria-hidden="true">→</span></a>
+  </section>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon" aria-hidden="true">✦</div>
+    <h2>还没有收录站点</h2>
+    <p>在站点的 <code>data/nav.json</code> 里添加分组和链接，导航就会自动出现在这里。</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

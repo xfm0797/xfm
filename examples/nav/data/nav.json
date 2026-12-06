@@ -1,0 +1,60 @@
+[
+  {
+    "name": "设计灵感",
+    "icon": "✿",
+    "description": "找配色、找参考、找灵感的地方",
+    "links": [
+      { "name": "Dribbble", "url": "https://dribbble.com/", "desc": "设计师作品与灵感社区", "icon": "◐" },
+      { "name": "Behance", "url": "https://www.behance.net/", "desc": "全球创意作品展示平台", "icon": "Bē" },
+      { "name": "Awwwards", "url": "https://www.awwwards.com/", "desc": "优秀网页设计榜单与趋势", "icon": "A" },
+      { "name": "Figma Community", "url": "https://www.figma.com/community", "desc": "可直接复用的设计资源", "icon": "F" },
+      { "name": "Coolors", "url": "https://coolors.co/", "desc": "几秒钟生成一套和谐配色", "icon": "◧" }
+    ]
+  },
+  {
+    "name": "开发工具",
+    "icon": "⌘",
+    "description": "写代码时用得顺手的那几个",
+    "links": [
+      { "name": "GitHub", "url": "https://github.com/", "desc": "代码托管与开源协作", "icon": "GH" },
+      { "name": "MDN Web Docs", "url": "https://developer.mozilla.org/", "desc": "最可靠的 Web 技术文档", "icon": "MD" },
+      { "name": "Stack Overflow", "url": "https://stackoverflow.com/", "desc": "程序员问答社区", "icon": "SO" },
+      { "name": "npm", "url": "https://www.npmjs.com/", "desc": "JavaScript 包管理与检索", "icon": "npm" },
+      { "name": "Regex101", "url": "https://regex101.com/", "desc": "在线正则调试与解释", "icon": ".*" }
+    ]
+  },
+  {
+    "name": "效率工具",
+    "icon": "✦",
+    "description": "把日常琐事理得更清楚",
+    "links": [
+      { "name": "Notion", "url": "https://www.notion.so/", "desc": "文档、知识库与项目管理", "icon": "N" },
+      { "name": "Obsidian", "url": "https://obsidian.md/", "desc": "本地优先的双链笔记", "icon": "◇" },
+      { "name": "Excalidraw", "url": "https://excalidraw.com/", "desc": "手绘风格的在线白板", "icon": "✎" },
+      { "name": "Arc", "url": "https://arc.net/", "desc": "重新设计过的浏览器", "icon": "A" },
+      { "name": "Toggl Track", "url": "https://toggl.com/track/", "desc": "轻量的时间追踪工具", "icon": "T" }
+    ]
+  },
+  {
+    "name": "AI 实验室",
+    "icon": "✧",
+    "description": "正在改变工作方式的新工具",
+    "links": [
+      { "name": "ChatGPT", "url": "https://chatgpt.com/", "desc": "通用对话助手", "icon": "AI" },
+      { "name": "Claude", "url": "https://claude.ai/", "desc": "擅长长文写作与代码", "icon": "C" },
+      { "name": "Hugging Face", "url": "https://huggingface.co/", "desc": "模型、数据集与开源社区", "icon": "HF" },
+      { "name": "Perplexity", "url": "https://www.perplexity.ai/", "desc": "带来源的搜索式问答", "icon": "P" }
+    ]
+  },
+  {
+    "name": "阅读与灵感",
+    "icon": "❋",
+    "description": "慢一点，读点有意思的东西",
+    "links": [
+      { "name": "少数派", "url": "https://sspai.com/", "desc": "高效工作与数字生活指南", "icon": "s" },
+      { "name": "掘金", "url": "https://juejin.cn/", "desc": "开发者技术文章社区", "icon": "掘" },
+      { "name": "知乎", "url": "https://www.zhihu.com/", "desc": "有问题，就会有答案", "icon": "知" },
+      { "name": "读书——豆瓣", "url": "https://book.douban.com/", "desc": "书评、书单与阅读记录", "icon": "豆" }
+    ]
+  }
+]

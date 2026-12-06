@@ -1,0 +1,15 @@
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div class="footer-brand">
+      <span class="footer-dot" aria-hidden="true"></span>
+      <span>{{ site.title }}</span>
+    </div>
+    <p class="footer-note">{{ site.description }}</p>
+    <div class="footer-links">
+      <a href="{{ site.submit.url | default('/submit/') }}">提交网址</a>
+      <a href="/about/">关于</a>
+      <a href="https://github.com/xfm0797/xfm" target="_blank" rel="noopener noreferrer">由 xfm 构建</a>
+    </div>
+    <p class="copyright">{{ site.copyright || ('© ' + site.title) }} · 用心整理，持续更新</p>
+  </div>
+</footer>

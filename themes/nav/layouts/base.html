@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="{{ page.lang || site.lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}{% if page.url == '/' %}{{ site.title }}{% else %}{{ page.title }} · {{ site.title }}{% endif %}{% endblock %}</title>
+  <meta name="description" content="{{ page.desc || site.description }}">
+  {% include "meta.html" %}
+  <meta name="theme-color" content="#0ea5a4">
+  <link rel="stylesheet" href="{{ site.assets }}style.css">
+  {% if site.favicon %}
+  <link rel="icon" href="{{ site.favicon }}">
+  {% else %}
+  <link rel="icon" href="{{ site.assets }}favicon.ico" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="{{ site.assets }}favicon.svg">
+  <link rel="icon" type="image/png" sizes="16x16" href="{{ site.assets }}favicon-16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ site.assets }}favicon-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="{{ site.assets }}favicon-48.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ site.assets }}apple-touch-icon.png">
+  {% endif %}
+  {% block head %}{% endblock %}
+</head>
+<body>
+  {% include "header.html" %}
+  <main id="main">{% block main %}{{ content | safe }}{% endblock %}</main>
+  {% include "footer.html" %}
+
+  <button class="to-top" id="to-top" type="button" aria-label="回到顶部" title="回到顶部">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+  </button>
+
+  <script src="{{ site.assets }}main.js" defer data-favicon-service="{{ site.faviconService || '' }}"></script>
+  <script>
+    (function () {
+      var key = 'xfm-theme-nav', root = document.documentElement, saved = localStorage.getItem(key);
+      if (saved) root.dataset.theme = saved;
+      else if (window.matchMedia('(prefers-color-scheme: dark)').matches) root.dataset.theme = 'dark';
+      var btn = document.getElementById('theme-toggle');
+      if (btn) btn.addEventListener('click', function () {
+        var next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        root.dataset.theme = next;
+        localStorage.setItem(key, next);
+      });
+    })();
+  </script>
+</body>
+</html>

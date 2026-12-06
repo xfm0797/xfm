@@ -102,9 +102,10 @@ Provider-specific options:
 
 - Inserts a `.comments` section just before `</article>` (falling back to `</main>` / `</body>`),
   with the heading, the mount point and the provider script.
-- **Post pages only** — a page needs a `date` and must not be `type: page` / `type: index`.
+- **Post pages by default** — a page needs a `date` and must not be `type: page` / `type: index`.
   Home, archives, tag pages and standalone pages never get a widget.
-- `comments: false` in front-matter disables it for one page.
+- `comments: false` in front-matter disables it for one page; `comments: true` explicitly enables
+  it on a standalone page (used by the nav theme's submit page as a guestbook).
 - Put `<div data-xfm-comments></div>` in your template to choose the position yourself; the
   plugin then injects only the scripts.
 - `site.comments` (`{ provider, title }`) is available in templates.

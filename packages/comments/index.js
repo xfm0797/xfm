@@ -17,7 +17,8 @@
  *   artalk      可自托管，带后台管理
  *   cusdis      极简自托管
  *
- * 只挂在文章页（有 date、且不是 type: page），首页 / 归档 / 404 不插入。
+ * 默认只挂在文章页（有 date、且不是 type: page），首页 / 归档 / 404 不插入。
+ * 独立页面（如导航主题的「提交网址」）在 front-matter 写 comments: true 可显式开启。
  * 默认只在生产构建生效（第三方脚本不该拖慢本地预览），comments.dev = true 可打开。
  *
  * 通用配置：
@@ -40,7 +41,7 @@
  *   artalk:           server, site, dark, pageTitle
  *   cusdis:           host, appId
  *
- * 页面级：front-matter 写 comments: false 关闭单页评论；
+ * 页面级：front-matter 写 comments: false 关闭单页评论，comments: true 在独立页面强制开启；
  * 模板里放 `<div data-xfm-comments></div>` 可自定位置，插件只补脚本不重复建容器。
  */
 const esc = (s) =>
@@ -347,8 +348,10 @@ module.exports = (site) => {
       if (!page) return html;
       const data = page.data || {};
       if (data.comments === false) return html;
-      // 只挂文章：聚合页、首页、分类页、独立页面一律跳过
-      if (data.type === 'page' || data.type === 'index' || !page.date || page.url === '/') return html;
+      // 只挂文章：聚合页、首页、分类页、独立页面一律跳过；
+      // front-matter 显式写 comments: true 时，独立页面也能当留言板用（导航主题的提交页）。
+      const explicit = data.comments === true;
+      if (!explicit && (data.type === 'page' || data.type === 'index' || !page.date || page.url === '/')) return html;
 
       // 评论与页面的绑定键：默认用站点内路径（换域名不影响），也可用完整 URL 或标题
       const path = site.helpers.withBase(base, page.url || '/');

@@ -7,6 +7,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Versioning note: patches roll from `0.4.0` up to `0.4.99`, then the minor bumps
 to `0.5.0`; the cycle repeats (`0.5.1` … `0.5.99` → `0.6.0`).
 
+## [Unreleased]
+
+### Added
+
+- **New built-in `nav` theme**: a fresh link-directory theme with gradient hero, instant
+  search, category filters, random pick, light/dark mode, a full favicon family
+  (SVG / ICO / PNG / apple-touch-icon), a 1200×630 default OG image, complete OG and
+  Twitter Card tags, and a `/submit/` page with a form (form service or mailto fallback)
+  plus a comments-based guestbook. See `themes/nav/README.md` and `examples/nav/`.
+- **Comments plugin supports standalone pages**: front-matter `comments: true` explicitly
+  mounts the guestbook on a `type: page` page (used by the nav theme's submit page).
+
 ## [0.4.23] - 2026-12-06
 
 ### Fixed

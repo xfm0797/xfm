@@ -448,9 +448,11 @@ xfm/
 ├── themes/default/     # blog theme (light/dark)
 ├── themes/butterfly/   # blog theme styled after hexo-theme-butterfly
 ├── themes/docs/        # docs theme (sidebar navigation)
-├── examples/blog/      # buildable example site
+├── themes/nav/         # link directory theme (search, favicons, OG cards, submit page)
+├── examples/blog/      # buildable blog example
+├── examples/nav/       # buildable navigation example
 ├── bench/bench.js      # benchmark (per-stage timings)
-└── test/run.js         # 118 tests (zero dependencies)
+└── test/run.js         # 204 tests (zero dependencies)
 ```
 
 ## Deployment
@@ -466,7 +468,7 @@ This repository ships a ready-made GitHub Pages pipeline: `.github/workflows/pag
 ## Local development
 
 ```bash
-npm test               # 118 tests
+npm test               # 204 tests
 npm run bench          # 1,000-page benchmark (per-stage timings)
 npm run build:example  # build the example site
 npm run dev            # dev-server the example site

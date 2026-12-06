@@ -1,0 +1,16 @@
+{% extend "base.html" %}
+{% block title %}{{ page.title }} · {{ site.title }}{% endblock %}
+{% block main %}
+<div class="wrap inner-page">
+  <article class="content-card">
+    <header class="content-head">
+      <p class="eyebrow"><span class="eyebrow-dot"></span> 页面</p>
+      <h1>{{ page.title }}</h1>
+      {% if page.desc %}<p class="content-lead">{{ page.desc }}</p>{% endif %}
+    </header>
+    <div class="prose">{{ content | safe }}</div>
+    <div class="comment-slot" data-xfm-comments></div>
+    {% if page.data.comments == true and not site.comments %}<p class="comment-hint">留言区需要安装 <code>xfm-plugin-comments</code> 后才会显示。</p>{% endif %}
+  </article>
+</div>
+{% endblock %}

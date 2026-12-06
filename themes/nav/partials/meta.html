@@ -1,0 +1,29 @@
+{# 社交分享元信息：OG / Twitter Card / canonical。默认图走主题内置 og-default.png #}
+{% set ogTitle = page.title %}
+{% if page.url == '/' %}{% set ogTitle = site.title %}{% endif %}
+{% if page.data.ogTitle %}{% set ogTitle = page.data.ogTitle %}{% endif %}
+{% set ogDesc = page.desc %}
+{% if not ogDesc %}{% set ogDesc = site.description %}{% endif %}
+{% if page.data.ogDescription %}{% set ogDesc = page.data.ogDescription %}{% endif %}
+{% set ogImage = site.ogImage %}
+{% if not ogImage %}{% set ogImage = site.assets + 'og-default.png' %}{% endif %}
+{% if page.data.ogImage %}{% set ogImage = page.data.ogImage %}{% endif %}
+{% set ogType = 'website' %}
+{% if page.date %}{% set ogType = 'article' %}{% endif %}
+{% if page.data.ogType %}{% set ogType = page.data.ogType %}{% endif %}
+
+<meta property="og:site_name" content="{{ site.title }}">
+<meta property="og:type" content="{{ ogType }}">
+<meta property="og:title" content="{{ ogTitle }}">
+<meta property="og:description" content="{{ ogDesc }}">
+<meta property="og:image" content="{{ ogImage }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{ site.title }}">
+{% if site.url %}<meta property="og:url" content="{{ site.url }}{{ page.url }}">{% endif %}
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ ogTitle }}">
+<meta name="twitter:description" content="{{ ogDesc }}">
+<meta name="twitter:image" content="{{ ogImage }}">
+{% if site.twitter %}<meta name="twitter:site" content="{{ site.twitter }}">{% endif %}
+{% if site.url %}<link rel="canonical" href="{{ site.url }}{{ page.url }}">{% endif %}

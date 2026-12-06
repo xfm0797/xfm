@@ -2426,6 +2426,13 @@ async function testExtras() {
         page: { url: '/p/', date: '2026-01-01', data: { type: 'page' } },
       });
       assert(!standalone.includes('giscus'), '独立页面不该有评论区');
+
+      // 导航主题的「提交网址」页靠 comments: true 显式开启留言
+      const explicit = plugin.transformHtml('<main>x</main><div data-xfm-comments></div></body>', {
+        page: { url: '/submit/', date: '', title: '提交网址', data: { type: 'page', comments: true } },
+      });
+      assert(explicit.includes('giscus.app/client.js'), 'comments:true 的独立页面应能留言');
+      assert.strictEqual(explicit.split('data-xfm-comments').length - 1, 1, '挂载点被重复创建');
     });
 
     await test('comments：十家 provider 各自插入正确的脚本与容器', () => {
@@ -3164,6 +3171,51 @@ async function testSafety() {
       };
       check(await build(), true);
       check(await build(), false); // 第二次全命中缓存：不启 worker，但 tocData 也要恢复
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  await test('nav 主题：OG / favicon / 导航卡片 / 申请入口齐全', async () => {
+    const { Site } = require('../lib/engine/site');
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-nav-theme-'));
+    try {
+      fs.mkdirSync(path.join(root, 'content'), { recursive: true });
+      fs.mkdirSync(path.join(root, 'data'), { recursive: true });
+      fs.writeFileSync(path.join(root, 'xfm.config.mjs'),
+        "export default { site: { title: '导航站', url: 'https://nav.example.com' }, theme: 'nav' };\n");
+      fs.writeFileSync(path.join(root, 'data', 'nav.json'), JSON.stringify([
+        { name: '工具', icon: '✦', links: [{ name: 'A', url: 'https://a.example', desc: '一个工具站' }] },
+      ]));
+      fs.writeFileSync(path.join(root, 'content', 'index.md'),
+        '---\ntitle: 导航站\nlayout: index.html\ntype: page\n---\n');
+      fs.writeFileSync(path.join(root, 'content', 'submit.md'),
+        '---\ntitle: 提交网址\nlayout: submit.html\ntype: page\n---\n');
+      fs.writeFileSync(path.join(root, 'content', 'about.md'),
+        '---\ntitle: 关于\ndescription: 收录标准与联系方式\nlayout: page.html\ntype: page\ncomments: true\n---\n\n## 收录标准\n\n- 内容原创\n');
+
+      const config = await loadConfig(root);
+      const site = new Site(config, root);
+      await site.init();
+      await site.build();
+
+      const out = path.join(root, 'dist');
+      const home = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
+      const submit = fs.readFileSync(path.join(out, 'submit', 'index.html'), 'utf8');
+      const about = fs.readFileSync(path.join(out, 'about', 'index.html'), 'utf8');
+      assert(home.includes('property="og:image"') && home.includes('og-default.png'), '缺 OG 分享图');
+      assert(home.includes('https://nav.example.com/'), '缺 og:url / canonical');
+      assert(home.includes('favicon.ico') && home.includes('apple-touch-icon.png'), '缺 favicon 族');
+      assert(home.includes('class="link-card"') && home.includes('https://a.example'), '导航卡片没渲染');
+      assert(submit.includes('id="apply-form"') && submit.includes('data-xfm-comments'), '申请/留言入口缺失');
+      assert(!about.includes('&lt;h2'), '关于页正文被转义，应渲染为真实 HTML');
+      assert(about.includes('<h2 id="收录标准">收录标准</h2>') && about.includes('<li>内容原创</li>'), '关于页正文没渲染');
+      assert(about.includes('class="content-lead">收录标准与联系方式</p>'), '关于页简介应使用 front-matter description');
+      assert(about.includes('data-xfm-comments') && about.includes('comment-hint'), '关于页留言入口/提示缺失');
+      for (const f of ['favicon.svg', 'favicon.ico', 'favicon-16.png', 'favicon-32.png', 'favicon-48.png',
+        'apple-touch-icon.png', 'og-default.png', 'style.css', 'main.js']) {
+        assert(fs.existsSync(path.join(out, 'assets', f)), `资源未复制：${f}`);
+      }
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
