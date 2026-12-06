@@ -7,6 +7,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Versioning note: patches roll from `0.4.0` up to `0.4.99`, then the minor bumps
 to `0.5.0`; the cycle repeats (`0.5.1` … `0.5.99` → `0.6.0`).
 
+## [0.4.23] - 2026-12-06
+
+### Fixed
+
+- **Worker and cached renders now expose the same TOC data as the main thread**: worker
+  results carry `headings` and the incremental cache stores `tocData`, so `transformHtml`
+  plugins and `page.toc` no longer receive an empty heading list on large or cached builds.
+- **Markdown links reject dangerous protocols**: `javascript:`, `data:`, `vbscript:` and
+  `file:` URLs (including reference-style links and images) are replaced with `#`.
+  Inline raster images via `data:image/...` remain supported.
+
 ## [0.4.22] - 2026-12-06
 
 ### Fixed

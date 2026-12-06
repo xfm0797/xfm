@@ -3124,6 +3124,50 @@ async function testSafety() {
       fs.rmSync(root, { recursive: true, force: true });
     }
   });
+
+  await test('Markdown 危险协议过滤，合法 data 图片保留', () => {
+    const { renderMarkdown: md } = require('../lib/engine/markdown');
+    const js = md('[点我](javascript:alert(1))');
+    assert(!js.includes('javascript:'), js);
+    assert(js.includes('href="#"'), js);
+    const data = md('[点我](data:text/html,<script>x</script>)');
+    assert(!data.includes('data:text/html'), data);
+    const ref = md('[x][a]\n\n[a]: vbscript:msgbox(1)');
+    assert(!ref.includes('vbscript:'), ref);
+    assert(md('![x](data:image/png;base64,AAA)').includes('data:image/png;base64,AAA'), '合法内联图片被误伤');
+    const ok = md('[内链](/foo/) 与 [外链](https://example.com)');
+    assert(ok.includes('href="/foo/"') && ok.includes('https://example.com'), ok);
+  });
+
+  await test('worker 路径 tocData 与主线程一致（含缓存命中）', async () => {
+    const { Site } = require('../lib/engine/site');
+    const { loadConfig } = require('../lib/engine/config');
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-toc-worker-'));
+    try {
+      scaffoldSite(root, ['--template=blog', '--title=Worker站'], []);
+      fs.writeFileSync(path.join(root, 'content', 'posts', 'alpha.md'),
+        '---\ntitle: alpha\ndate: 2026-01-01\n---\n# alpha\n\n## 小节一\n\n正文\n\n## 小节二\n');
+      fs.writeFileSync(path.join(root, 'content', 'posts', 'beta.md'),
+        '---\ntitle: beta\ndate: 2026-01-02\n---\n# beta\n\n## 小节三\n');
+      const build = async () => {
+        const cfg = await loadConfig(root);
+        cfg.workerThreshold = 1; // 强制走 worker + 增量缓存
+        const s = new Site(cfg, root, { mode: 'production', incremental: true });
+        await s.init();
+        await s.build();
+        return s;
+      };
+      const check = (s, expectWorker) => {
+        if (expectWorker) assert(s.stats.workers > 0, '首次构建应走 worker 路径');
+        const p = s.pages.find((x) => x.key.includes('alpha.md'));
+        assert(p && p.tocData.length === 2, JSON.stringify(p && p.tocData));
+      };
+      check(await build(), true);
+      check(await build(), false); // 第二次全命中缓存：不启 worker，但 tocData 也要恢复
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
 }
 
 (async () => {
