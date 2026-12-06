@@ -17,6 +17,7 @@ const path = require('path');
 const { loadConfig } = require('../lib/engine/config');
 const { Site } = require('../lib/engine/site');
 const { discover } = require('../lib/engine/plugins');
+const { assertOutputDir } = require('../lib/engine/paths');
 const {
   NEW_LAYOUTS,
   templateFor,
@@ -286,10 +287,12 @@ async function cmdNew(args) {
 async function cmdClean(args) {
   const root = path.resolve(args._[0] || process.cwd());
   const config = await loadConfig(root);
-  const targets = [path.join(root, config.outDir), path.join(root, '.xfm')];
+  // 先校验再删：outDir 配成 . / .. / ~ 时，递归删除会连源码或父目录一起端掉
+  const out = assertOutputDir(root, config.outDir);
+  const targets = [out, path.join(root, '.xfm')];
   for (const t of targets) {
     await fs.promises.rm(t, { recursive: true, force: true });
-    console.log(`${paint(C.green, '✓')} 已删除 ${paint(C.dim, path.relative(root, t))}`);
+    console.log(`${paint(C.green, '✓')} 已删除 ${paint(C.dim, path.relative(root, t) || t)}`);
   }
 }
 

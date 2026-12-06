@@ -7,6 +7,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Versioning note: patches roll from `0.4.0` up to `0.4.99`, then the minor bumps
 to `0.5.0`; the cycle repeats (`0.5.1` … `0.5.99` → `0.6.0`).
 
+## [0.4.22] - 2026-12-06
+
+### Fixed
+
+- **`xfm clean` can no longer delete source files**: an `outDir` pointing at the site root,
+  one of its ancestors, the filesystem root, the home directory or `.xfm/` is rejected
+  before anything is removed. The same check now guards `build` output as well.
+- **Output paths can no longer escape `dist/`**: front-matter `url` / `permalink` / `slug`
+  containing `..` (including `%2e%2e`) is rejected during collection, and every write
+  target — pages, assets and plugin `extraFiles` — goes through a shared `safeJoin()`
+  boundary check.
+- **Front-matter block scalars no longer swallow following keys**: `description: |` with a
+  leading blank line used to pick indent 0 and absorb the next `date:` / `tags:` key;
+  the base indent now comes from the first non-empty line.
+- **Template inheritance no longer mangles dollar-sign replacement tokens in blocks**:
+  `{% block %}` overrides are applied with a replacement callback, so `$&`, `$1` and
+  backtick sequences inside content are no longer expanded by the regex engine.
+
 ## [0.4.21] - 2026-12-06
 
 ### Fixed

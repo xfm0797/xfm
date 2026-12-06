@@ -3038,6 +3038,94 @@ async function testDeploy() {
   });
 }
 
+/* ---------------- 路径安全与解析边界（评审回归） ---------------- */
+async function testSafety() {
+  console.log('\n路径安全与解析边界');
+  const { execFileSync } = require('child_process');
+
+  await test('safeJoin / hasParentTraversal 拒绝 ../ 与 %2e%2e', () => {
+    const { safeJoin, hasParentTraversal } = require('../lib/engine/paths');
+    const base = path.join(os.tmpdir(), 'xfm-safe-base');
+    assert.strictEqual(path.basename(safeJoin(base, 'a/b/index.html')), 'index.html');
+    assert.ok(hasParentTraversal('/%2e%2e/escape/'));
+    assert.ok(!hasParentTraversal('/posts/hello/'));
+    assert.throws(() => safeJoin(base, '../../escape/index.html'), /越界/);
+    assert.throws(() => safeJoin(base, '/../../escape/index.html'), /越界/);
+  });
+
+  await test('assertOutputDir 拒绝站点根/上级/系统根/主目录，允许 dist', () => {
+    const { assertOutputDir } = require('../lib/engine/paths');
+    const root = path.join(os.tmpdir(), 'xfm-outdir-root');
+    assert.strictEqual(assertOutputDir(root, 'dist'), path.join(root, 'dist'));
+    for (const bad of ['.', '..', path.parse(root).root, os.homedir()]) {
+      assert.throws(() => assertOutputDir(root, bad), /outDir/, String(bad));
+    }
+  });
+
+  await test('front-matter 块标量首行空行不吞后续同级键', () => {
+    const raw = '---\ntitle: 测试\ndescription: |\n\n  第一行\n\n  第二行\ndate: 2026-01-02\n---\n正文';
+    const { data } = parseFrontMatter(raw);
+    assert.strictEqual(data.date, '2026-01-02', JSON.stringify(data));
+    assert(String(data.description).includes('第一行') && String(data.description).includes('第二行'));
+    assert(!String(data.description).includes('date:'), 'date 不应被吞进块内容');
+  });
+
+  await test('模板继承 block 含 $&/$1/$` 不被替换元字符展开', () => {
+    const { Theme } = require('../lib/engine/theme');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-tpl-safe-'));
+    try {
+      fs.mkdirSync(path.join(dir, 'layouts'));
+      fs.writeFileSync(path.join(dir, 'layouts', 'base.html'), '<html>{% block main %}ORIGINAL{% endblock %}</html>');
+      const content = 'A&$&B $1 $` END';
+      fs.writeFileSync(path.join(dir, 'layouts', 'child.html'), `{% extend "base.html" %}{% block main %}${content}{% endblock %}`);
+      const t = new Theme(dir, { base: '/' });
+      const out = t.flatten(t.resolve('child.html'));
+      assert(out.includes(content), 'block 内容被展开：' + out);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  await test('xfm clean 拒绝 outDir 指向站点根，源码完好', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-clean-safe-'));
+    try {
+      fs.writeFileSync(path.join(root, 'xfm.config.mjs'), "export default { outDir: '.' };\n");
+      fs.writeFileSync(path.join(root, 'keep.txt'), 'keep');
+      let out = '';
+      try {
+        execFileSync(process.execPath, [BIN, 'clean', root], { stdio: 'pipe', encoding: 'utf8' });
+      } catch (e) {
+        out = String(e.stderr || '') + String(e.stdout || '');
+      }
+      assert.match(out, /outDir 不能指向站点目录/);
+      assert.ok(fs.existsSync(path.join(root, 'keep.txt')), '站点源码被删了');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  await test('front-matter permalink 路径逃逸在构建时拒绝', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-perm-safe-'));
+    try {
+      scaffoldSite(root, ['--template=blog', '--title=安全站'], []);
+      const post = path.join(root, 'content', 'posts', 'hello-world.md');
+      const src = fs.readFileSync(post, 'utf8');
+      const nl = src.indexOf('\n');
+      fs.writeFileSync(post, src.slice(0, nl + 1) + 'permalink: /../../escape/\n' + src.slice(nl + 1));
+      let out = '';
+      try {
+        execFileSync(process.execPath, [BIN, 'build', root], { stdio: 'pipe', encoding: 'utf8' });
+      } catch (e) {
+        out = String(e.stderr || '') + String(e.stdout || '');
+      }
+      assert.match(out, /含 \.\. 路径段|路径越界/, out.slice(-400));
+      assert.ok(!fs.existsSync(path.resolve(root, '..', 'escape')), '产物写到 dist 外了');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+}
+
 (async () => {
   const t0 = performance.now();
   await testMarkdown();
@@ -3047,6 +3135,7 @@ async function testDeploy() {
   await testConsistency();
   await testExtras();
   await testDeploy();
+  await testSafety();
   const ms = (performance.now() - t0).toFixed(0);
 
   console.log(`\n${passed} 通过，${failed} 失败（${ms}ms）\n`);
