@@ -39,6 +39,26 @@ wails build -o xfm-desktop.exe # 指定输出名
 Windows 可直接运行 `scripts/build.bat`，Unix 用 `sh scripts/build.sh`。
 若本机网络访问 `sum.golang.org` 不稳定，设置 `GOSUMDB=off` 后再安装依赖。
 
+## 应用图标
+
+![XFM Desktop 图标](build/appicon.png)
+
+`build/appicon.png`（1024×1024，圆角外透明）是 Wails 的图标源：Windows 由它生成 `build/windows/icon.ico`，macOS 由它生成 `.app` 内的 `iconfile.icns`；矢量设计稿在 `assets/appicon.svg`。
+
+设计与 xfmpress 品牌对标：
+
+- 沿用 nav 主题 / OG 默认图的青绿→蓝对角渐变（`#0ea5a4 → #159fbf → #3b8fe0`）、柔光与 2×2 点阵标志
+- 白色 `xfm` 字标取自工作台 brand-mark（Segoe UI Bold）
+- 圆角 squircle + 内描边，保证 16–1024px 各尺寸清晰
+
+换图标时：改 `assets/appicon.svg` → 渲染成 1024×1024 PNG 覆盖 `build/appicon.png` → 删掉 `build/windows/icon.ico` 再执行 `wails build`（CI 上因为 ico 不入库，会自动从 PNG 生成）。渲染可用无头 Chrome：
+
+```bash
+chrome --headless=new --hide-scrollbars --force-device-scale-factor=1 \
+  --default-background-color=00000000 --screenshot=build/appicon.png \
+  --window-size=1024,1024 assets/appicon.svg
+```
+
 ## 功能
 
 - **站点发现**：扫描工作目录本身及一级子目录，识别 `xfm.config.*` 和 `package.json` 的 `xfm` 字段
@@ -127,7 +147,7 @@ git push origin desktop-v1.0.0
 | `darwin-amd64.tar.gz` | macOS Intel |
 | `darwin-arm64.tar.gz` | macOS Apple Silicon |
 
-每个压缩包含可执行文件、`README.md` 与 `screenshot.png`，并附同名 `.sha256`。也可在 Actions 页手动运行 **Desktop release** 并填写版本号（留空则用 `0.0.0-dev.<运行号>`）。内核发版仍用 `vX.Y.Z` 标签，两套 tag 互不干扰。
+每个压缩包含可执行文件、`README.md`、`screenshot.png` 与 `appicon.png`，并附同名 `.sha256`。也可在 Actions 页手动运行 **Desktop release** 并填写版本号（留空则用 `0.0.0-dev.<运行号>`）。内核发版仍用 `vX.Y.Z` 标签，两套 tag 互不干扰。
 
 ## 当前限制
 
