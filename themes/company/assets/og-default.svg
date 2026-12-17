@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="xfmpress company theme social card">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#071735"/>
+      <stop offset="0.55" stop-color="#0d2b63"/>
+      <stop offset="1" stop-color="#1749b4"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#57a3ff" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#57a3ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bar" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#9cc4ff"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+    <pattern id="grid" width="56" height="56" patternUnits="userSpaceOnUse">
+      <path d="M56 0H0V56" fill="none" stroke="#ffffff" stroke-opacity="0.055" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+  <circle cx="1060" cy="40" r="420" fill="url(#glow)"/>
+
+  <!-- 品牌标识 -->
+  <g>
+    <rect x="96" y="92" width="52" height="52" rx="13" fill="#2a68f6"/>
+    <rect x="107" y="124" width="7.5" height="11.5" rx="1.8" fill="#ffffff" opacity="0.72"/>
+    <rect x="117" y="116" width="7.5" height="20" rx="1.8" fill="#ffffff" opacity="0.88"/>
+    <rect x="127" y="107" width="7.5" height="29" rx="1.8" fill="#ffffff"/>
+    <text x="164" y="129" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="29" font-weight="700" fill="#ffffff" letter-spacing="-0.5">xfmpress</text>
+    <text x="322" y="128" font-family="system-ui, 'Microsoft YaHei', sans-serif" font-size="15" fill="#8fb4ff">/ COMPANY THEME</text>
+  </g>
+
+  <text x="96" y="316" font-family="system-ui, -apple-system, 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="72" font-weight="800" fill="#ffffff" letter-spacing="-2">企业级产品展示主题</text>
+  <text x="100" y="382" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="31" font-weight="500" fill="#bcd2f6">产品矩阵 · 客户案例 · 数据指标 · 预约演示</text>
+
+  <line x1="100" y1="442" x2="340" y2="442" stroke="#8fb4ff" stroke-opacity="0.65" stroke-width="2"/>
+  <text x="100" y="492" font-family="system-ui, 'Microsoft YaHei', sans-serif" font-size="24" fill="#a8c4f0">零依赖 · 纯静态 · 为业务增长而设计</text>
+
+  <!-- 右侧产品界面示意 -->
+  <g transform="translate(760 150)">
+    <rect width="360" height="330" rx="18" fill="#ffffff" opacity="0.97"/>
+    <rect width="360" height="40" rx="18" fill="#f2f6fd"/>
+    <rect y="22" width="360" height="18" fill="#f2f6fd"/>
+    <g fill="#d5dfef"><circle cx="24" cy="20" r="5"/><circle cx="42" cy="20" r="5"/><circle cx="60" cy="20" r="5"/></g>
+    <rect x="20" y="62" width="72" height="248" rx="10" fill="#0d2b63"/>
+    <rect x="34" y="80" width="20" height="20" rx="5" fill="#4b86ff"/>
+    <g fill="#ffffff" opacity="0.22"><rect x="34" y="120" width="44" height="7" rx="3"/><rect x="34" y="140" width="38" height="7" rx="3"/><rect x="34" y="160" width="44" height="7" rx="3"/></g>
+    <g fill="#dbe4f4"><rect x="112" y="70" width="120" height="11" rx="5"/><rect x="112" y="96" width="70" height="8" rx="4"/></g>
+    <g fill="#eaf0fb" stroke="#e2eaf7"><rect x="112" y="120" width="68" height="52" rx="8"/><rect x="190" y="120" width="68" height="52" rx="8"/><rect x="268" y="120" width="68" height="52" rx="8"/></g>
+    <g fill="#244c9c"><rect x="124" y="148" width="36" height="10" rx="4"/><rect x="202" y="148" width="36" height="10" rx="4"/><rect x="280" y="148" width="36" height="10" rx="4"/></g>
+    <rect x="112" y="186" width="224" height="124" rx="9" fill="#fbfcff" stroke="#e6ecf7"/>
+    <g fill="url(#bar)">
+      <rect x="128" y="258" width="20" height="38" rx="3"/><rect x="156" y="240" width="20" height="56" rx="3"/>
+      <rect x="184" y="248" width="20" height="48" rx="3"/><rect x="212" y="222" width="20" height="74" rx="3"/>
+      <rect x="240" y="232" width="20" height="64" rx="3"/><rect x="268" y="204" width="20" height="92" rx="3"/>
+      <rect x="296" y="216" width="20" height="80" rx="3"/>
+    </g>
+  </g>
+</svg>

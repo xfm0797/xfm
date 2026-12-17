@@ -1,0 +1,35 @@
+{% extend "base.html" %}
+{% block title %}{{ page.title }} · {{ site.title }}{% endblock %}
+{% block main %}
+<section class="page-hero">
+  <div class="wrap">
+    <nav class="breadcrumb" aria-label="面包屑"><a href="/">首页</a><span aria-hidden="true">/</span><span>{{ page.title }}</span></nav>
+    <p class="eyebrow"><span class="eyebrow-line"></span>{{ page.data.taxonomy | default('内容分类') }}</p>
+    <h1>{{ page.title }}</h1>
+    {% if page.description %}<p class="page-lead">{{ page.description }}</p>{% endif %}
+  </div>
+</section>
+
+<div class="wrap collection-body">
+  <div class="news-grid">
+    {% for item in page.data.posts %}
+    <a class="news-card" href="{{ item.url }}">
+      <div class="news-meta">{% if item.date %}<time>{{ item.date }}</time>{% endif %}</div>
+      <h3>{{ item.title }}</h3>
+      <p>{{ item.desc || item.excerpt || item.description }}</p>
+      <span class="news-link">阅读全文 <span aria-hidden="true">→</span></span>
+    </a>
+    {% else %}<p class="empty-state">暂无内容。</p>
+    {% endfor %}
+  </div>
+
+  {% set pg = page.data.pagination %}
+  {% if pg and pg.totalPages > 1 %}
+  <nav class="pager" aria-label="分页">
+    {% if pg.prev %}<a class="pager-btn" href="{{ pg.prev }}">← 上一页</a>{% else %}<span class="pager-btn disabled">← 上一页</span>{% endif %}
+    <span class="pager-info">{{ pg.current }} / {{ pg.totalPages }}</span>
+    {% if pg.next %}<a class="pager-btn" href="{{ pg.next }}">下一页 →</a>{% else %}<span class="pager-btn disabled">下一页 →</span>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+<header class="site-header" id="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="/" aria-label="{{ site.title }} 首页">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="22" height="22" fill="none">
+          <rect x="3" y="3" width="26" height="26" rx="7" fill="#1e56e8"/>
+          <rect x="9" y="17" width="4.5" height="7" rx="1.4" fill="#fff" opacity=".72"/>
+          <rect x="15.75" y="12" width="4.5" height="12" rx="1.4" fill="#fff" opacity=".88"/>
+          <rect x="22.5" y="7.5" width="4.5" height="16.5" rx="1.4" fill="#fff"/>
+        </svg>
+      </span>
+      <span class="brand-name">{{ site.title }}</span>
+      {% if site.brandTag %}<span class="brand-tag">{{ site.brandTag }}</span>{% endif %}
+    </a>
+
+    <nav class="top-nav" id="top-nav" aria-label="主导航">
+      {% for item in nav %}<a href="{{ item.url }}"{% if page.url == item.url %} class="active"{% endif %}>{{ item.title }}</a>
+      {% endfor %}
+    </nav>
+
+    <div class="header-actions">
+      {% if site.contact.phone %}<a class="header-tel" href="tel:{{ site.contact.phone }}">{{ site.contact.phone }}</a>{% endif %}
+      <a class="btn btn-primary btn-sm" href="{{ site.cta.url | default('/contact/') }}">{{ site.cta.buttonText | default('预约演示') }}</a>
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="top-nav">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </div>
+</header>

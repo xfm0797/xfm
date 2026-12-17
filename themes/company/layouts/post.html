@@ -1,0 +1,39 @@
+{% extend "base.html" %}
+{% block title %}{{ page.title }} · {{ site.title }}{% endblock %}
+{% block main %}
+<section class="page-hero">
+  <div class="wrap">
+    <nav class="breadcrumb" aria-label="面包屑"><a href="/">首页</a><span aria-hidden="true">/</span>{% if site.newsUrl %}<a href="{{ site.newsUrl }}">新闻动态</a><span aria-hidden="true">/</span>{% endif %}<span>{{ page.title }}</span></nav>
+    <p class="eyebrow"><span class="eyebrow-line"></span>{{ page.data.category | default('新闻动态') }}</p>
+    <h1>{{ page.title }}</h1>
+    <div class="post-meta">
+      {% if page.date %}<time>{{ page.date }}</time>{% endif %}
+      {% if site.author %}<span>{{ site.author }}</span>{% endif %}
+      {% if readTime %}<span>约 {{ readTime }} 分钟阅读</span>{% endif %}
+    </div>
+    {% if page.desc %}<p class="page-lead">{{ page.desc }}</p>{% endif %}
+  </div>
+</section>
+
+<div class="wrap post-layout">
+  <article class="content-card prose">{{ content | safe }}</article>
+  <aside class="page-aside">
+    <div class="aside-card">
+      <h3>想看产品如何落地？</h3>
+      <p>预约一次演示，我们会按你的业务场景走一遍完整流程。</p>
+      <a class="btn btn-primary btn-block" href="{{ site.cta.url | default('/contact/') }}">{{ site.cta.buttonText | default('预约演示') }} <span aria-hidden="true">→</span></a>
+    </div>
+    {% if site.posts.length %}
+    <div class="aside-card aside-list">
+      <h3>更多动态</h3>
+      {% for p in site.posts.slice(0, 4) %}<a href="{{ p.url }}">{{ p.title }}<time>{{ p.date }}</time></a>{% endfor %}
+    </div>
+    {% endif %}
+  </aside>
+</div>
+
+<div class="wrap comment-slot-wrap">
+  <div class="comment-slot" data-xfm-comments></div>
+  <div class="share-slot" data-xfm-share></div>
+</div>
+{% endblock %}
