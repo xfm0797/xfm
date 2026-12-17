@@ -83,7 +83,7 @@ xfm build            # 生产构建
 
 ## 特性
 
-- **主题**：`{% extend %}` / `{% block %}` 模板继承、`{% include %}` 片段、`{# 注释 #}`、CSS 变量深浅色主题；内置 `default`（博客）、`butterfly`（博客）、`docs`（侧栏文档）与 `nav`（网址导航）四套主题。
+- **主题**：`{% extend %}` / `{% block %}` 模板继承、`{% include %}` 片段、`{# 注释 #}`、CSS 变量深浅色主题；`default`（博客）、`butterfly`（博客）、`docs`（侧栏文档）与 `nav`（网址导航）四套主题已独立发布 npm 包，内核保留同名副本作回退。
 - **插件**：六个钩子（`extendContext` / `markdown` / `transformHtml` / `afterCollect` / `afterBuild` / `configureServer`）。**内核不带任何插件** —— 像 Hexo 一样从 npm 装（`npm i -D xfm-plugin-rss`），装了就自动生效；17 个官方插件在 [`packages/`](./packages) 里独立发布。
 - **内容**：YAML front-matter、草稿、标签/分类/系列聚合、自动 prev/next、按 weight 排序、`.md` 相对链接自动解析。每个标签/分类/系列都会生成独立页面（`/tags/<name>/`、`/categories/<name>/`、`/series/<name>/`），URL 编码的路径会还原成可读的目录名。默认主题还带分类索引页（`/categories/`）与按年归档页（`/archives/`），由 `indexes` 配置项驱动，主题提供对应布局时才会生成。文章页右侧目录会跟随滚动高亮当前小节。列表分页生成真实静态页（`/page/2/`…，`pagination` 配置驱动）。
 - **搜索与阅读**：内置 `search` 插件生成 `search.json` 索引，主题带 Ctrl/⌘+K 搜索面板（纯前端筛选、零依赖）；代码块复制、图片点击放大、阅读进度条、外链新窗口均为主题自带的小交互。
@@ -294,7 +294,7 @@ site: { lang: 'zh-CN', languages: ['zh-CN', 'en'] }
 
 ## 插件
 
-**内核不带任何插件。** `npm i -g xfmpress` 只装生成器和两套主题，其余都按需安装 —— 和 Hexo 的做法一致：
+**内核不带任何插件。** `npm i -g xfmpress` 只装生成器和回退用的内置主题，其余都按需安装 —— 和 Hexo 的做法一致：
 
 ```bash
 npm i -D xfm-plugin-sitemap xfm-plugin-rss xfm-plugin-search
@@ -397,6 +397,20 @@ module.exports = (site) => {
 
 > 布局与片段的分工、资源打包、从零做一个主题：**[主题开发](https://doc.lovou.pw/docs/xfmpress/theme/)**。
 
+### 安装主题
+
+主题和插件一样独立发布 npm 包。装上后用短名配置即可，安装的版本会优先于内核自带的回退副本：
+
+```bash
+npm i -D xfmpress-theme-nav
+```
+
+```js
+export default { theme: 'nav' };
+```
+
+可选主题：`xfmpress-theme-default`、`xfmpress-theme-docs`、`xfmpress-theme-butterfly`、`xfmpress-theme-nav`。原有 `theme: 'themes/default'` 或本地目录写法继续可用。后续新主题只发 npm，不再内置。
+
 ```
 themes/my-theme/
 ├── layouts/        # base.html（骨架）、index/post/page.html（继承 base）
@@ -421,7 +435,7 @@ xfm/
 ├── examples/blog/      # 可构建的示例站点
 ├── examples/nav/       # 导航主题示例站点
 ├── bench/bench.js      # 基准测试（分阶段耗时）
-└── test/run.js         # 204 项测试（零依赖）
+└── test/run.js         # 205 项测试（零依赖）
 ```
 
 ## 部署

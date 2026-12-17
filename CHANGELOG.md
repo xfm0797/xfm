@@ -9,6 +9,16 @@ to `0.5.0`; the cycle repeats (`0.5.1` … `0.5.99` → `0.6.0`).
 
 ## [Unreleased]
 
+### Changed
+
+- **Themes are now separate npm packages**: `xfmpress-theme-default`, `xfmpress-theme-docs`,
+  `xfmpress-theme-butterfly` and `xfmpress-theme-nav`. Install one with
+  `npm i -D xfmpress-theme-<name>` and use the short name in `theme:`. An installed package
+  takes priority over the copy bundled in the core, so existing sites keep working without
+  installing anything; new themes will ship on npm only.
+- The dev server also watches installed `xfmpress-theme-*` packages, so editing a theme
+  package's templates or CSS triggers live reload.
+
 ## [0.4.24] - 2026-12-06
 
 ### Added

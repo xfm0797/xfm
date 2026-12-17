@@ -254,7 +254,7 @@ export default {
   },
   contentDir: 'content',
   outDir: 'dist',
-  theme: 'default',                // built-in: default | docs; or a local path
+  theme: 'default',                // npm package xfmpress-theme-default (short name), or a local path
   plugins: [                       // optional: installed xfm-plugin-* deps load anyway
     'sitemap',
     'rss',

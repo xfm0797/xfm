@@ -1,0 +1,45 @@
+{
+  "name": "xfmpress-theme-nav",
+  "version": "0.4.25",
+  "description": "Fresh link-directory theme for xfmpress — search, categories, OG cards and a submit page",
+  "type": "commonjs",
+  "files": [
+    "layouts",
+    "partials",
+    "assets",
+    "theme.config.js",
+    "README.md",
+    "screenshot.png"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "xfm",
+    "xfmpress",
+    "xfmpress-theme",
+    "static-site-generator",
+    "theme",
+    "nav",
+    "directory"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xfm0797/xfm.git",
+    "directory": "themes/nav"
+  },
+  "bugs": {
+    "url": "https://github.com/xfm0797/xfm/issues"
+  },
+  "homepage": "https://github.com/xfm0797/xfm/tree/main/themes/nav#readme",
+  "author": "xfm0797",
+  "license": "MIT",
+  "peerDependencies": {
+    "xfmpress": ">=0.4.25"
+  },
+  "peerDependenciesMeta": {
+    "xfmpress": {
+      "optional": true
+    }
+  }
+}

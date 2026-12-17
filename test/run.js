@@ -3220,6 +3220,49 @@ async function testSafety() {
       fs.rmSync(root, { recursive: true, force: true });
     }
   });
+
+  await test('主题解析：npm 包优先、包名写法、站点本地覆盖、缺失提示', async () => {
+    const { Site } = require('../lib/engine/site');
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-theme-npm-'));
+    const makeTheme = (dir, marker) => {
+      fs.mkdirSync(path.join(dir, 'layouts'), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'package.json'),
+        JSON.stringify({ name: 'xfmpress-theme-demo', version: '0.4.25' }));
+      fs.writeFileSync(path.join(dir, 'layouts', 'index.html'),
+        '<!doctype html><html><body>' + marker + ' {{ site.title }}</body></html>');
+    };
+    const build = async (theme) => {
+      fs.writeFileSync(path.join(root, 'xfm.config.mjs'),
+        'export default { site: { title: \'Demo\' }, theme: \'' + theme + '\' };\n');
+      fs.rmSync(path.join(root, 'dist'), { recursive: true, force: true });
+      const site = new Site(await loadConfig(root), root);
+      await site.init();
+      await site.build();
+      return fs.readFileSync(path.join(root, 'dist', 'index.html'), 'utf8');
+    };
+    try {
+      fs.mkdirSync(path.join(root, 'content'), { recursive: true });
+      fs.writeFileSync(path.join(root, 'content', 'index.md'),
+        '---\ntitle: Demo\nlayout: index.html\n---\n');
+      makeTheme(path.join(root, 'node_modules', 'xfmpress-theme-demo'), 'NPM_THEME');
+
+      assert((await build('demo')).includes('NPM_THEME'), '短名应优先解析到 npm 主题包');
+      assert((await build('xfmpress-theme-demo')).includes('NPM_THEME'), '包名写法应解析到 npm 主题包');
+
+      makeTheme(path.join(root, 'themes', 'demo'), 'LOCAL_THEME');
+      const local = await build('demo');
+      assert(local.includes('LOCAL_THEME') && !local.includes('NPM_THEME'), '站点本地主题应优先于 npm 包');
+
+      fs.writeFileSync(path.join(root, 'xfm.config.mjs'),
+        'export default { site: { title: \'Demo\' }, theme: \'missing\' };\n');
+      const site = new Site(await loadConfig(root), root);
+      let msg = '';
+      try { await site.init(); } catch (e) { msg = e.message; }
+      assert(msg.includes('npm i -D xfmpress-theme-missing'), `缺失主题提示不对：${msg}`);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
 }
 
 (async () => {

@@ -254,7 +254,7 @@ export default {
   },
   contentDir: 'content',
   outDir: 'dist',
-  theme: 'default',                // 内置主题：default | docs；也可填本地路径
+  theme: 'default',                // 主题短名（npm 包 xfmpress-theme-default）；也可填本地路径
   plugins: [                        // 可选：装好的 xfm-plugin-* 依赖本来就会自动加载
     'sitemap',
     'rss',

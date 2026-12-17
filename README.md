@@ -88,7 +88,7 @@ Four design decisions carry the performance:
 
 ## Features
 
-- **Themes**: `{% extend %}` / `{% block %}` template inheritance, `{% include %}` partials, `{# comments #}`, CSS-variable light/dark themes. Ships `default` (blog) and `docs` (sidebar documentation).
+- **Themes**: `{% extend %}` / `{% block %}` template inheritance, `{% include %}` partials, `{# comments #}`, CSS-variable light/dark themes. Official themes are npm packages (`xfmpress-theme-*`); the core keeps `default`, `docs`, `butterfly` and `nav` as bundled fallbacks.
 - **Plugins**: six hooks (`extendContext` / `markdown` / `transformHtml` / `afterCollect` / `afterBuild` / `configureServer`). **Nothing is bundled with the core** — install plugins from npm like Hexo (`npm i -D xfm-plugin-rss`) and they load themselves; seventeen official ones live in [`packages/`](./packages).
 - **Content**: YAML front-matter, drafts, tag/category/series taxonomies, automatic prev/next, `weight` ordering, and relative `.md` links resolved automatically. Every term gets a real page at `/tags/<name>/`, `/categories/<name>/` and `/series/<name>/`, with encoded URLs written out as readable directories. The default theme also ships a category index (`/categories/`) and a year-grouped archive (`/archives/`), driven by the `indexes` config block and generated only when the theme provides the layout. The post sidebar table of contents highlights the section you are currently reading as you scroll.
 - **Developer experience**: `xfm dev` builds in memory with SSE hot reload (keeps your scroll position), hot-swaps CSS separately, and lists available routes on 404.
@@ -307,7 +307,7 @@ site: { lang: 'en', languages: ['en', 'zh-CN'] }
 
 ## Plugins
 
-**The core ships no plugins.** `npm i -g xfmpress` installs the generator and the two themes;
+**The core ships no plugins.** `npm i -g xfmpress` installs the generator and the bundled fallback themes;
 everything else is an npm package you opt into, the same way Hexo does it:
 
 ```bash
@@ -428,6 +428,23 @@ module.exports = (site) => {
 
 > Layout and partial responsibilities, asset bundling and a step-by-step theme walkthrough: **[Theme development](https://doc.lovou.pw/docs/xfmpress/theme/)**.
 
+### Installing themes
+
+Themes are published as npm packages, just like plugins. Install the one you need and use its
+short name in the config — the installed package takes priority over the copy bundled in the core:
+
+```bash
+npm i -D xfmpress-theme-nav
+```
+
+```js
+export default { theme: 'nav' };
+```
+
+Available: `xfmpress-theme-default`, `xfmpress-theme-docs`, `xfmpress-theme-butterfly`,
+`xfmpress-theme-nav`. Existing configs using `theme: 'themes/default'` or a local directory
+keep working. New themes ship on npm only — they are no longer bundled into the core.
+
 ```
 themes/my-theme/
 ├── layouts/        # base.html (skeleton), index/post/page.html (extend base)
@@ -452,7 +469,7 @@ xfm/
 ├── examples/blog/      # buildable blog example
 ├── examples/nav/       # buildable navigation example
 ├── bench/bench.js      # benchmark (per-stage timings)
-└── test/run.js         # 204 tests (zero dependencies)
+└── test/run.js         # 205 tests (zero dependencies)
 ```
 
 ## Deployment
@@ -468,7 +485,7 @@ This repository ships a ready-made GitHub Pages pipeline: `.github/workflows/pag
 ## Local development
 
 ```bash
-npm test               # 204 tests
+npm test               # 205 tests
 npm run bench          # 1,000-page benchmark (per-stage timings)
 npm run build:example  # build the example site
 npm run dev            # dev-server the example site
