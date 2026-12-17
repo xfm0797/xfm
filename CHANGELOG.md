@@ -9,6 +9,15 @@ to `0.5.0`; the cycle repeats (`0.5.1` … `0.5.99` → `0.6.0`).
 
 ## [Unreleased]
 
+### Added
+
+- **New `xfmpress-theme-company` theme** (npm-only): an enterprise product showcase theme with a
+  deep-blue hero and CSS-only product preview, product matrix, capability cards, animated metrics,
+  solutions, customer cases, news, CTA panel and a lead/contact form. Driven by `site.*` config or
+  `data/*.json`; ships a favicon family, OG card, cover and screenshot. See `themes/company/README.md`
+  and the buildable `examples/company/` site. The core npm package excludes this theme via
+  `files: ["!themes/company"]`, so it must be installed with `npm i -D xfmpress-theme-company`.
+
 ## [0.4.25] - 2026-12-17
 
 ### Changed

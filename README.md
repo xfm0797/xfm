@@ -88,7 +88,7 @@ Four design decisions carry the performance:
 
 ## Features
 
-- **Themes**: `{% extend %}` / `{% block %}` template inheritance, `{% include %}` partials, `{# comments #}`, CSS-variable light/dark themes. Official themes are npm packages (`xfmpress-theme-*`); the core keeps `default`, `docs`, `butterfly` and `nav` as bundled fallbacks.
+- **Themes**: `{% extend %}` / `{% block %}` template inheritance, `{% include %}` partials, `{# comments #}`, CSS-variable light/dark themes. Official themes are npm packages (`xfmpress-theme-*`); the core keeps `default`, `docs`, `butterfly` and `nav` as bundled fallbacks. `company` (enterprise product showcase) is the first npm-only theme — it is not bundled into the core.
 - **Plugins**: six hooks (`extendContext` / `markdown` / `transformHtml` / `afterCollect` / `afterBuild` / `configureServer`). **Nothing is bundled with the core** — install plugins from npm like Hexo (`npm i -D xfm-plugin-rss`) and they load themselves; seventeen official ones live in [`packages/`](./packages).
 - **Content**: YAML front-matter, drafts, tag/category/series taxonomies, automatic prev/next, `weight` ordering, and relative `.md` links resolved automatically. Every term gets a real page at `/tags/<name>/`, `/categories/<name>/` and `/series/<name>/`, with encoded URLs written out as readable directories. The default theme also ships a category index (`/categories/`) and a year-grouped archive (`/archives/`), driven by the `indexes` config block and generated only when the theme provides the layout. The post sidebar table of contents highlights the section you are currently reading as you scroll.
 - **Developer experience**: `xfm dev` builds in memory with SSE hot reload (keeps your scroll position), hot-swaps CSS separately, and lists available routes on 404.
@@ -442,7 +442,7 @@ export default { theme: 'nav' };
 ```
 
 Available: `xfmpress-theme-default`, `xfmpress-theme-docs`, `xfmpress-theme-butterfly`,
-`xfmpress-theme-nav`. Existing configs using `theme: 'themes/default'` or a local directory
+`xfmpress-theme-nav`, `xfmpress-theme-company` (enterprise product showcase, npm-only). Existing configs using `theme: 'themes/default'` or a local directory
 keep working. New themes ship on npm only — they are no longer bundled into the core.
 
 ```
@@ -466,8 +466,10 @@ xfm/
 ├── themes/butterfly/   # blog theme styled after hexo-theme-butterfly
 ├── themes/docs/        # docs theme (sidebar navigation)
 ├── themes/nav/         # link directory theme (search, favicons, OG cards, submit page)
+├── themes/company/     # enterprise product showcase theme (npm-only, not in core pack)
 ├── examples/blog/      # buildable blog example
 ├── examples/nav/       # buildable navigation example
+├── examples/company/   # buildable enterprise showcase example
 ├── bench/bench.js      # benchmark (per-stage timings)
 └── test/run.js         # 205 tests (zero dependencies)
 ```
