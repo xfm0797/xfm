@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="{{ page.lang || site.lang || 'zh-CN' }}">
+{% include "head.html" %}
+<body class="body-{% if page.url == '/' %}home{% elif data.type == 'taxonomy' or data.type == 'index' or data.type == 'collection' %}list{% elif page.layout == 'post.html' %}post{% else %}page{% endif %}">
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  {% include "header.html" %}
+  <main id="main" class="site-main">
+    {% block main %}{{ content | safe }}{% endblock %}
+  </main>
+  {% include "footer.html" %}
+  {% include "floating.html" %}
+
+  {# 主题运行参数：搜索索引地址兼容 xfm-plugin-search 注入的 site.search.url #}
+  <script>
+    window.XY = {
+      root: {{ (site.base || '/') | json | safe }},
+      searchUrl: {{ (site.search.url || '/search.json') | json | safe }},
+      lightbox: {% if site.features.lightbox == false %}false{% else %}true{% endif %},
+      search: {% if site.features.search == false %}false{% else %}true{% endif %},
+      backToTop: {% if site.features.backToTop == false %}false{% else %}true{% endif %}
+    };
+  </script>
+  <script src="{{ site.assets }}main.js"></script>
+</body>
+</html>

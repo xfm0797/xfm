@@ -1,0 +1,49 @@
+{% extend "base.html" %}
+{# 自定义集合列表页：与 taxonomy 同构，标题取集合配置 #}
+{% block main %}
+{% set list = data.posts %}
+{% set total = pagination.total || list.length %}
+
+<div class="pagehero">
+  <div class="container">
+    <nav class="crumb" aria-label="面包屑">
+      <a href="/">首页</a>
+      <span class="crumb__sep">/</span>
+      <a href="/archives/">产品中心</a>
+      <span class="crumb__sep">/</span>
+      <span class="crumb__cur">{{ page.title }}</span>
+    </nav>
+    <div class="pagehero__row">
+      <div>
+        <h1 class="pagehero__title">{{ page.title }}</h1>
+        {% if page.description %}<p class="pagehero__sub">{{ page.description }}</p>{% endif %}
+      </div>
+      <span class="pagehero__count">{{ total }} 件产品</span>
+    </div>
+  </div>
+</div>
+
+<div class="container section">
+  {% if list.length %}
+  <div class="grid grid--products">
+    {% for p in list %}
+    <article class="pcard">
+      <a class="pcard__media" href="{{ p.url }}" aria-label="{{ p.title }}">
+        <span class="pcard__ph"><svg class="xy-icon" data-icon="product" aria-hidden="true"></svg></span>
+      </a>
+      <div class="pcard__body">
+        <h3 class="pcard__title"><a href="{{ p.url }}">{{ p.title }}</a></h3>
+        <p class="pcard__desc">{{ p.desc || p.description || '点击查看产品详细参数与说明' }}</p>
+        <div class="pcard__foot">
+          <span class="pcard__more">查看详情<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span>
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty">该栏目下暂无内容。</p>
+  {% endif %}
+  {% include "pager.html" %}
+</div>
+{% endblock %}

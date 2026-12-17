@@ -19,6 +19,7 @@
     "lib",
     "themes",
     "!themes/company",
+    "!themes/enterprise",
     "INSTALL.md",
     "README_CN.md",
     "INSTALL_CN.md",

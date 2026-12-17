@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="xfmpress enterprise theme social card">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b3f6d"/>
+      <stop offset="0.5" stop-color="#0d5c9c"/>
+      <stop offset="1" stop-color="#1470b8"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#7ec4f8" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#7ec4f8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1577c6"/><stop offset="1" stop-color="#0a4a7d"/>
+    </linearGradient>
+    <pattern id="grid" width="46" height="46" patternUnits="userSpaceOnUse">
+      <path d="M46 0H0V46" fill="none" stroke="#ffffff" stroke-opacity="0.055" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+  <circle cx="1080" cy="60" r="430" fill="url(#glow)"/>
+
+  <!-- 品牌标识：与 favicon / 导航栏一致的折线方块 + 黄色圆点 -->
+  <g>
+    <rect x="96" y="88" width="56" height="56" rx="14" fill="url(#mark)"/>
+    <path d="M110 127 118 111l5 9 5-9 7 16" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="139" cy="110" r="2.8" fill="#ffd166"/>
+    <text x="168" y="126" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="28" font-weight="700" fill="#ffffff" letter-spacing="-0.5">xfmpress</text>
+    <text x="320" y="125" font-family="system-ui, 'Microsoft YaHei', sans-serif" font-size="15" fill="#9dd0f7">/ ENTERPRISE THEME</text>
+  </g>
+
+  <text x="96" y="312" font-family="system-ui, -apple-system, 'Microsoft YaHei', 'PingFang SC', sans-serif" font-size="70" font-weight="800" fill="#ffffff" letter-spacing="-1">企业产品目录主题</text>
+  <text x="100" y="378" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="30" font-weight="500" fill="#cfe6fb">分类导航 · 产品矩阵 · 选型咨询 · 站内搜索</text>
+
+  <line x1="100" y1="438" x2="340" y2="438" stroke="#9dd0f7" stroke-opacity="0.7" stroke-width="2"/>
+  <text x="100" y="490" font-family="system-ui, 'Microsoft YaHei', sans-serif" font-size="24" fill="#a9c9e6">浅色专业蓝 · 纯静态 · 为 B2B 产品展示而设计</text>
+
+  <!-- 右侧产品卡片网格示意 -->
+  <g transform="translate(770 160)">
+    <rect width="350" height="330" rx="16" fill="#ffffff" opacity="0.97"/>
+    <rect x="18" y="18" width="150" height="12" rx="6" fill="#dceafa"/>
+    <rect x="18" y="42" width="96" height="8" rx="4" fill="#eef5fc"/>
+    <g fill="#f7fafd" stroke="#e3e9f1">
+      <rect x="18" y="66" width="100" height="112" rx="10"/>
+      <rect x="126" y="66" width="100" height="112" rx="10"/>
+      <rect x="234" y="66" width="98" height="112" rx="10"/>
+      <rect x="18" y="190" width="100" height="112" rx="10"/>
+      <rect x="126" y="190" width="100" height="112" rx="10"/>
+      <rect x="234" y="190" width="98" height="112" rx="10"/>
+    </g>
+    <g fill="#dceafa">
+      <rect x="30" y="80" width="76" height="60" rx="6"/><rect x="138" y="80" width="76" height="60" rx="6"/>
+      <rect x="246" y="80" width="74" height="60" rx="6"/><rect x="30" y="204" width="76" height="60" rx="6"/>
+      <rect x="138" y="204" width="76" height="60" rx="6"/><rect x="246" y="204" width="74" height="60" rx="6"/>
+    </g>
+    <g fill="#0d5c9c" opacity="0.55">
+      <rect x="30" y="150" width="56" height="7" rx="3"/><rect x="138" y="150" width="56" height="7" rx="3"/>
+      <rect x="246" y="150" width="54" height="7" rx="3"/><rect x="30" y="274" width="56" height="7" rx="3"/>
+      <rect x="138" y="274" width="56" height="7" rx="3"/><rect x="246" y="274" width="54" height="7" rx="3"/>
+    </g>
+  </g>
+</svg>

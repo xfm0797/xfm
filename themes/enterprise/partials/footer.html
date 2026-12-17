@@ -1,0 +1,84 @@
+{# 页脚 CTA + 深色四列页脚：对应 xongyi 主题 layout/_partial/footer.ejs #}
+{% set aboutUrl = site.aboutUrl || '/about/' %}
+{% set contactUrl = site.contactUrl || '/contact/' %}
+{% set searchUrl = site.searchUrl || '/search/' %}
+{% set year = new Date().getFullYear() %}
+{% set startYear = site.footer.copyrightStart || '' %}
+<section class="prefooter">
+  <div class="container prefooter__inner">
+    <div class="prefooter__text">
+      <h2>{{ site.prefooter.title | default('需要选型建议或产品报价？') }}</h2>
+      <p>{{ site.prefooter.desc | default('我们的技术销售团队可为您提供仪器选型、参数对比与售后支持。') }}</p>
+    </div>
+    <div class="prefooter__actions">
+      <a class="btn btn--primary" href="{{ contactUrl }}">联系我们</a>
+      <a class="btn btn--ghost" href="tel:{{ site.company.phone }}">电话咨询</a>
+    </div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="container footer__grid">
+    <div class="footer__col footer__col--brand">
+      <div class="footer__brand">
+        <span class="brand__mark brand__mark--sm" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="44" height="44" rx="12" fill="#1272c0"/>
+            <path d="M14 30.5 20 17l4 8 4-8 6 13.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="32.5" cy="17" r="2.4" fill="#ffd166"/>
+          </svg>
+        </span>
+        <span class="footer__brand-text">
+          <strong>{{ site.brand.name || site.title }}</strong>
+          <em>{{ site.brand.logoSub || '' }}</em>
+        </span>
+      </div>
+      <p class="footer__about">{{ site.company.fullName || '' }}</p>
+      <p class="footer__about">{{ site.home.heroSub || '' }}</p>
+    </div>
+
+    <div class="footer__col">
+      <h3 class="footer__title">产品分类</h3>
+      <ul class="footer__links">
+        {% set shown = 0 %}
+        {% for name in site.productCategories %}{% for c in site.categories %}{% if c.name == name and shown < 8 %}{% set shown = shown + 1 %}
+        <li><a href="{{ c.url }}">{{ site.categoryNames[c.name] || c.name }}</a></li>
+        {% endif %}{% endfor %}{% endfor %}
+      </ul>
+    </div>
+
+    <div class="footer__col">
+      <h3 class="footer__title">快捷导航</h3>
+      <ul class="footer__links">
+        <li><a href="/">首页</a></li>
+        <li><a href="/archives/">全部产品</a></li>
+        <li><a href="{{ aboutUrl }}">企业介绍</a></li>
+        <li><a href="{{ contactUrl }}">联系我们</a></li>
+        <li><a href="{{ searchUrl }}">产品搜索</a></li>
+        <li><a href="/categories/">分类索引</a></li>
+      </ul>
+    </div>
+
+    <div class="footer__col">
+      <h3 class="footer__title">联系方式</h3>
+      <ul class="footer__contact">
+        {% if site.company.address %}<li><span>地址</span>{{ site.company.address }}</li>{% endif %}
+        {% if site.company.phone %}<li><span>电话</span><a href="tel:{{ site.company.phone }}">{{ site.company.phone }}</a></li>{% endif %}
+        {% if site.company.mobile %}<li><span>手机</span>{{ site.company.mobile }}</li>{% endif %}
+        {% if site.company.fax %}<li><span>传真</span>{{ site.company.fax }}</li>{% endif %}
+        {% if site.company.email %}<li><span>邮箱</span><a href="mailto:{{ site.company.email }}">{{ site.company.email }}</a></li>{% endif %}
+        {% if site.company.contacts %}<li><span>联系人</span>{{ site.company.contacts }}</li>{% endif %}
+      </ul>
+    </div>
+  </div>
+
+  <div class="footer__bottom">
+    <div class="container footer__bottom-inner">
+      <p>© {{ startYear }}{% if startYear %}-{% endif %}{{ year }} {{ site.company.fullName || site.brand.name || site.title }} {{ site.footer.copyright || '版权所有' }}</p>
+      <p class="footer__meta">
+        {% if site.footer.icp %}<span>{{ site.footer.icp }}</span>{% endif %}
+        {% if site.footer.note %}<span class="footer__note">{{ site.footer.note }}</span>{% endif %}
+      </p>
+    </div>
+  </div>
+</footer>

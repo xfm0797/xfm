@@ -1,0 +1,55 @@
+{% extend "base.html" %}
+{# 分类 / 标签 / 系列词条页：对应 xongyi 主题 category.ejs + tag.ejs #}
+{% block main %}
+{% set term = data.term %}
+{% set termName = site.categoryNames[term] || term %}
+{% set isNews = site.newsCategories.includes(term) %}
+{% set list = data.posts %}
+{% set total = pagination.total || list.length %}
+
+<div class="pagehero">
+  <div class="container">
+    <nav class="crumb" aria-label="面包屑">
+      <a href="/">首页</a>
+      <span class="crumb__sep">/</span>
+      {% if isNews %}<a href="/categories/">新闻资讯</a>{% else %}<a href="/archives/">全部产品</a>{% endif %}
+      <span class="crumb__sep">/</span>
+      <span class="crumb__cur">{{ termName }}</span>
+    </nav>
+    <div class="pagehero__row">
+      <div>
+        <h1 class="pagehero__title">{{ termName }}</h1>
+        {% if site.categoryDescs[term] %}<p class="pagehero__sub">{{ site.categoryDescs[term] }}</p>
+        {% else %}<p class="pagehero__sub">共 {{ total }} 件产品</p>{% endif %}
+      </div>
+      <span class="pagehero__count">{{ total }} 件产品</span>
+    </div>
+  </div>
+</div>
+
+<div class="container section">
+  {% if list.length %}
+  <div class="grid grid--products">
+    {% for p in list %}
+    <article class="pcard">
+      <a class="pcard__media" href="{{ p.url }}" aria-label="{{ p.title }}">
+        {% if p.data.cover %}<img src="{{ p.data.cover }}" alt="{{ p.title }}" loading="lazy" decoding="async">
+        {% else %}<span class="pcard__ph"><svg class="xy-icon" data-icon="{{ site.categoryIcons[term] || 'product' }}" aria-hidden="true"></svg></span>{% endif %}
+      </a>
+      <div class="pcard__body">
+        <h3 class="pcard__title"><a href="{{ p.url }}">{{ p.title }}</a></h3>
+        <p class="pcard__desc">{{ p.desc || p.description || '点击查看产品详细参数与说明' }}</p>
+        <div class="pcard__foot">
+          <span class="chip">{{ termName }}</span>
+          <span class="pcard__more">查看详情<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span>
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty">该分类下暂无内容。</p>
+  {% endif %}
+  {% include "pager.html" %}
+</div>
+{% endblock %}

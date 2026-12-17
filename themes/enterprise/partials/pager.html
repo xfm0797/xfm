@@ -1,0 +1,24 @@
+{# 分页导航：xfm 的 pagination 结构（current / totalPages / prev / next 为 URL） #}
+{% if pagination and pagination.totalPages > 1 %}
+<nav class="pager" aria-label="分页导航">
+  {% if pagination.prev %}
+  <a class="pager__btn" href="{{ pagination.prev }}" rel="prev">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>
+    上一页
+  </a>
+  {% else %}
+  <span class="pager__btn is-disabled">上一页</span>
+  {% endif %}
+
+  <span class="pager__info"><b>{{ pagination.current }}</b> / {{ pagination.totalPages }}</span>
+
+  {% if pagination.next %}
+  <a class="pager__btn" href="{{ pagination.next }}" rel="next">
+    下一页
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+  </a>
+  {% else %}
+  <span class="pager__btn is-disabled">下一页</span>
+  {% endif %}
+</nav>
+{% endif %}

@@ -1,0 +1,44 @@
+{% extend "base.html" %}
+{# 全部产品页：对应 xongyi 主题 layout/archive.ejs（xfm 索引页为一次性全量列表） #}
+{% block main %}
+<div class="pagehero">
+  <div class="container">
+    <nav class="crumb" aria-label="面包屑">
+      <a href="/">首页</a><span class="crumb__sep">/</span><span class="crumb__cur">全部产品</span>
+    </nav>
+    <div class="pagehero__row">
+      <div>
+        <h1 class="pagehero__title">{{ page.title }}</h1>
+        {% if site.home.heroSub %}<p class="pagehero__sub">{{ site.home.heroSub }}</p>{% endif %}
+      </div>
+      <span class="pagehero__count">{{ site.posts.length }} 件产品</span>
+    </div>
+  </div>
+</div>
+
+<div class="container section">
+  {% if site.posts.length %}
+  <div class="grid grid--products">
+    {% for p in site.posts %}
+    <article class="pcard">
+      <a class="pcard__media" href="{{ p.url }}" aria-label="{{ p.title }}">
+        {% if p.data.cover %}<img src="{{ p.data.cover }}" alt="{{ p.title }}" loading="lazy" decoding="async">
+        {% else %}<span class="pcard__ph"><svg class="xy-icon" data-icon="{{ site.categoryIcons[p.category] || 'product' }}" aria-hidden="true"></svg></span>{% endif %}
+        {% if p.data.hot %}<span class="pcard__badge">热销</span>{% endif %}
+      </a>
+      <div class="pcard__body">
+        <h3 class="pcard__title"><a href="{{ p.url }}">{{ p.title }}</a></h3>
+        <p class="pcard__desc">{{ p.desc | default('点击查看产品详细参数与说明') }}</p>
+        <div class="pcard__foot">
+          {% if p.category %}<a class="chip" href="/categories/{{ encodeURIComponent(p.category) }}/">{{ site.categoryNames[p.category] || p.category }}</a>{% endif %}
+          <span class="pcard__more">查看详情<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span>
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty">暂无产品。</p>
+  {% endif %}
+</div>
+{% endblock %}

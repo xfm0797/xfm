@@ -1,0 +1,38 @@
+{% extend "base.html" %}
+{# 产品搜索页：对应 xongyi 主题 layout/search.ejs，索引由 xfm-plugin-search 生成 #}
+{% block main %}
+{% set searchUrl = site.searchUrl || '/search/' %}
+<div class="pagehero">
+  <div class="container">
+    <nav class="crumb" aria-label="面包屑">
+      <a href="/">首页</a><span class="crumb__sep">/</span><span class="crumb__cur">产品搜索</span>
+    </nav>
+    <div class="pagehero__row">
+      <div>
+        <h1 class="pagehero__title">{{ page.title }}</h1>
+        <p class="pagehero__sub">输入产品名称、型号或关键词，快速定位所需仪器</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="container section">
+  <form class="search-page" id="searchPage" role="search" action="{{ searchUrl }}" method="get">
+    <div class="search-page__box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+      <input type="search" id="searchInput" name="q" placeholder="{{ site.home.searchPlaceholder | default('输入产品名称或关键词') }}" autocomplete="off" autofocus>
+      <button type="submit">搜索</button>
+    </div>
+    {% if site.hotKeywords.length %}
+    <div class="search-page__hints">
+      <span>热门：</span>
+      {% for k in site.hotKeywords %}<button type="button" class="chip chip--light js-hot" data-q="{{ k }}">{{ k }}</button>{% endfor %}
+    </div>
+    {% endif %}
+  </form>
+
+  <p class="search-status" id="searchStatus"></p>
+  <div class="grid grid--products" id="searchResults"></div>
+  <p class="empty" id="searchEmpty" hidden>没有找到匹配的产品，请尝试其他关键词。</p>
+</div>
+{% endblock %}

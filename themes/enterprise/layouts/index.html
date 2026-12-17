@@ -1,0 +1,204 @@
+{% extend "base.html" %}
+{% block main %}
+{# set 必须放在 block 内：flatten 只把子模板的 block 覆盖进父模板，顶层语句会被丢弃 #}
+{% set searchUrl = site.searchUrl || '/search/' %}
+{% set contactUrl = site.contactUrl || '/contact/' %}
+{% set hotCount = site.hotCount || 8 %}
+{% set latestCount = site.latestCount || 8 %}
+{% set hotList = site.posts.filter(function (p) { return p.data.hot == true; }) %}
+{% if not hotList.length %}{% set hotList = site.posts.slice(0, hotCount) %}{% endif %}
+{% set latestList = site.posts.slice(0, latestCount) %}
+{% set newsList = site.posts.filter(function (p) { return site.newsCategories.includes(p.category); }).slice(0, 5) %}
+
+<!-- ============ Hero ============ -->
+<section class="hero">
+  <div class="hero__bg" aria-hidden="true"></div>
+  <div class="container hero__inner">
+    <div class="hero__text">
+      <p class="hero__eyebrow">{{ site.brand.slogan | default('检测仪器 · 实验设备专业供应商') }}</p>
+      <h1 class="hero__title">{{ site.home.heroTitle | default(site.title) }}</h1>
+      {% if site.home.heroSub %}<p class="hero__sub">{{ site.home.heroSub }}</p>{% endif %}
+      {% if site.home.heroDesc %}<p class="hero__desc">{{ site.home.heroDesc }}</p>{% endif %}
+
+      <form class="hero__search" action="{{ searchUrl }}" method="get" role="search">
+        <svg class="hero__search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+        <input type="search" name="q" placeholder="{{ site.home.searchPlaceholder | default('输入产品名称搜索') }}" aria-label="搜索产品">
+        <button type="submit">搜索产品</button>
+      </form>
+
+      {% if site.hotKeywords.length %}
+      <ul class="hero__tags">
+        {% for k in site.hotKeywords %}<li><a href="{{ searchUrl }}?q={{ encodeURIComponent(k) }}">{{ k }}</a></li>{% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+
+    <div class="hero__panel">
+      {% if site.stats.length %}
+        {% for s in site.stats %}<div class="hero__stat"><b>{{ s.value }}</b><span>{{ s.label }}</span></div>{% endfor %}
+      {% else %}
+        <div class="hero__stat"><b>{{ site.posts.length }}+</b><span>在售产品</span></div>
+        <div class="hero__stat"><b>{{ site.categories.length }}</b><span>产品分类</span></div>
+        <div class="hero__stat"><b>20+</b><span>年行业经验</span></div>
+        <div class="hero__stat"><b>1000+</b><span>服务客户</span></div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<!-- ============ 产品分类 ============ -->
+<section class="section">
+  <div class="container">
+    <header class="section__head">
+      <div>
+        <h2 class="section__title">{{ site.home.categoryTitle | default('产品分类') }}</h2>
+        <p class="section__desc">{{ site.home.categoryDesc | default('按应用领域快速查找所需检测仪器') }}</p>
+      </div>
+      <a class="section__more" href="/categories/">全部分类<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></a>
+    </header>
+
+    <div class="cat-grid">
+      {# 按 productCategories 配置顺序输出，配色序号单独计数（引擎 include 不传参，故内联） #}
+      {% set ci = 0 %}
+      {% for name in site.productCategories %}{% for c in site.categories %}{% if c.name == name %}{% set ci = ci + 1 %}
+      <a class="cat-card" href="{{ c.url }}">
+        <span class="cat-card__icon cat-card__icon--{{ (ci - 1) % 8 }}"><svg class="xy-icon" data-icon="{{ site.categoryIcons[c.name] || c.name }}" aria-hidden="true"></svg></span>
+        <span class="cat-card__body">
+          <strong class="cat-card__name">{{ site.categoryNames[c.name] || c.name }}</strong>
+          <em class="cat-card__desc">{{ site.categoryDescs[c.name] || '' }}</em>
+        </span>
+        <span class="cat-card__count">{{ c.count }}</span>
+      </a>
+      {% endif %}{% endfor %}{% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- ============ 热销产品 ============ -->
+{% if hotList.length %}
+<section class="section section--alt">
+  <div class="container">
+    <header class="section__head">
+      <div>
+        <h2 class="section__title">{{ site.home.hotTitle | default('热销产品') }}</h2>
+        <p class="section__desc">{{ site.home.hotDesc | default('客户咨询与采购最多的仪器设备') }}</p>
+      </div>
+      <a class="section__more" href="/archives/">更多热销<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></a>
+    </header>
+    <div class="grid grid--products">
+      {% for p in hotList %}
+      <article class="pcard">
+        <a class="pcard__media" href="{{ p.url }}" aria-label="{{ p.title }}">
+          {% if p.data.cover %}<img src="{{ p.data.cover }}" alt="{{ p.title }}" loading="lazy" decoding="async">
+          {% else %}<span class="pcard__ph"><svg class="xy-icon" data-icon="{{ site.categoryIcons[p.category] || 'product' }}" aria-hidden="true"></svg></span>{% endif %}
+          {% if p.data.hot %}<span class="pcard__badge">热销</span>{% endif %}
+        </a>
+        <div class="pcard__body">
+          <h3 class="pcard__title"><a href="{{ p.url }}">{{ p.title }}</a></h3>
+          <p class="pcard__desc">{{ p.desc | default('点击查看产品详细参数与说明') }}</p>
+          <div class="pcard__foot">
+            {% if p.category %}<a class="chip" href="/categories/{{ encodeURIComponent(p.category) }}/">{{ site.categoryNames[p.category] || p.category }}</a>{% endif %}
+            <span class="pcard__more">查看详情<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- ============ 最新上架 + 侧栏 ============ -->
+<section class="section">
+  <div class="container">
+    <div class="cols">
+      <div class="cols__main">
+        <header class="section__head">
+          <div>
+            <h2 class="section__title">{{ site.home.latestTitle | default('最新上架') }}</h2>
+            <p class="section__desc">{{ site.home.latestDesc | default('持续更新的产品与资讯') }}</p>
+          </div>
+          <a class="section__more" href="/archives/">全部产品<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></a>
+        </header>
+        <div class="grid grid--products grid--products-3">
+          {% for p in latestList %}
+          <article class="pcard">
+            <a class="pcard__media" href="{{ p.url }}" aria-label="{{ p.title }}">
+              {% if p.data.cover %}<img src="{{ p.data.cover }}" alt="{{ p.title }}" loading="lazy" decoding="async">
+              {% else %}<span class="pcard__ph"><svg class="xy-icon" data-icon="{{ site.categoryIcons[p.category] || 'product' }}" aria-hidden="true"></svg></span>{% endif %}
+              {% if p.data.hot %}<span class="pcard__badge">热销</span>{% endif %}
+            </a>
+            <div class="pcard__body">
+              <h3 class="pcard__title"><a href="{{ p.url }}">{{ p.title }}</a></h3>
+              <p class="pcard__desc">{{ p.desc | default('点击查看产品详细参数与说明') }}</p>
+              <div class="pcard__foot">
+                {% if p.category %}<a class="chip" href="/categories/{{ encodeURIComponent(p.category) }}/">{{ site.categoryNames[p.category] || p.category }}</a>{% endif %}
+                <span class="pcard__more">查看详情<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span>
+              </div>
+            </div>
+          </article>
+          {% endfor %}
+        </div>
+      </div>
+
+      <aside class="cols__aside">
+        <div class="panel">
+          <h3 class="panel__title">{{ site.home.newsTitle | default('新闻资讯') }}</h3>
+          <ul class="newslist">
+            {% for p in newsList %}
+            <li>
+              <a href="{{ p.url }}">
+                <span class="newslist__title">{{ p.title }}</span>
+                <time datetime="{{ p.date }}">{{ p.date }}</time>
+              </a>
+            </li>
+            {% else %}<li class="newslist__empty">暂无资讯</li>
+            {% endfor %}
+          </ul>
+        </div>
+
+        <div class="panel panel--cta">
+          <h3 class="panel__title">{{ site.inquiry.title | default('仪器选型 · 技术咨询') }}</h3>
+          <p class="panel__text">{{ site.inquiry.desc | default('不确定该选哪款仪器？把您的检测需求告诉我们，工程师为您推荐合适机型。') }}</p>
+          <a class="btn btn--primary btn--block" href="{{ contactUrl }}">立即咨询</a>
+          <a class="btn btn--line btn--block" href="tel:{{ site.company.phone }}">{{ site.company.phone }}</a>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 服务保障 ============ -->
+<section class="section trust">
+  <div class="container">
+    <div class="trust__grid">
+      {% if site.trust.length %}
+        {% for t in site.trust %}
+        <div class="trust__item">
+          <span class="trust__icon">{{ t.icon | safe }}</span>
+          <h3>{{ t.title }}</h3><p>{{ t.desc }}</p>
+        </div>
+        {% endfor %}
+      {% else %}
+      <div class="trust__item">
+        <span class="trust__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.4 3.4 8.3 8 9 4.6-.7 8-4.6 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/></svg></span>
+        <h3>正品保障</h3><p>正规渠道供货，原厂质保</p>
+      </div>
+      <div class="trust__item">
+        <span class="trust__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5a2 2 0 0 1 2-2h9l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M14 3v6h6"/></svg></span>
+        <h3>按需选型</h3><p>工程师一对一技术选型建议</p>
+      </div>
+      <div class="trust__item">
+        <span class="trust__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v8H3zM14 10h4l3 3v2h-7z"/><circle cx="7" cy="17" r="1.8"/><circle cx="17.5" cy="17" r="1.8"/></svg></span>
+        <h3>快速交付</h3><p>库存充足，物流高效配送</p>
+      </div>
+      <div class="trust__item">
+        <span class="trust__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/><rect x="2" y="14" width="4" height="6" rx="1.5"/><rect x="18" y="14" width="4" height="6" rx="1.5"/><path d="M12 19v1a2 2 0 0 0 2 2h2"/></svg></span>
+        <h3>售后支持</h3><p>安装培训与长期技术响应</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{% endblock %}

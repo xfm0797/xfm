@@ -1,0 +1,48 @@
+{% extend "base.html" %}
+{# 分类目录页：对应 xongyi 主题 layout/categories.ejs #}
+{% block main %}
+<div class="pagehero">
+  <div class="container">
+    <nav class="crumb" aria-label="面包屑">
+      <a href="/">首页</a><span class="crumb__sep">/</span><span class="crumb__cur">产品分类</span>
+    </nav>
+    <div class="pagehero__row">
+      <div>
+        <h1 class="pagehero__title">{{ page.title }}</h1>
+        <p class="pagehero__sub">{{ site.home.categoryDesc | default('按应用领域浏览全部检测仪器与实验设备') }}</p>
+      </div>
+      <span class="pagehero__count">{{ data.total }} 个分类</span>
+    </div>
+  </div>
+</div>
+
+<div class="container section">
+  <h2 class="block-title">产品分类</h2>
+  <div class="catdir">
+    {% for name in site.productCategories %}{% for c in site.categories %}{% if c.name == name %}
+    <a class="catdir__item" href="{{ c.url }}">
+      <span class="catdir__icon"><svg class="xy-icon" data-icon="{{ site.categoryIcons[c.name] || c.name }}" aria-hidden="true"></svg></span>
+      <span class="catdir__body">
+        <strong>{{ site.categoryNames[c.name] || c.name }}</strong>
+        <em>{{ site.categoryDescs[c.name] || '' }}</em>
+      </span>
+      <span class="catdir__count">{{ c.count }}<small>件</small></span>
+    </a>
+    {% endif %}{% endfor %}{% endfor %}
+  </div>
+
+  <h2 class="block-title">新闻资讯</h2>
+  <div class="catdir">
+    {% for name in site.newsCategories %}{% for c in site.categories %}{% if c.name == name %}
+    <a class="catdir__item" href="{{ c.url }}">
+      <span class="catdir__icon"><svg class="xy-icon" data-icon="{{ site.categoryIcons[c.name] || 'news' }}" aria-hidden="true"></svg></span>
+      <span class="catdir__body">
+        <strong>{{ site.categoryNames[c.name] || c.name }}</strong>
+        <em>{{ site.categoryDescs[c.name] || '' }}</em>
+      </span>
+      <span class="catdir__count">{{ c.count }}<small>篇</small></span>
+    </a>
+    {% endif %}{% endfor %}{% endfor %}
+  </div>
+</div>
+{% endblock %}
