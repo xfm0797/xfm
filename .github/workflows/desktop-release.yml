@@ -150,7 +150,7 @@ jobs:
           $name = "xfm-desktop-${{ needs.prepare.outputs.version }}-${{ matrix.asset }}"
           $exe = "desktop/build/bin/${name}.exe"
           Copy-Item -Path $exe -Destination "${name}.exe"
-          Compress-Archive -Path "${name}.exe", "desktop/README.md", "desktop/screenshot.png" -DestinationPath "${name}.zip"
+          Compress-Archive -Path "${name}.exe", "desktop/README.md", "desktop/screenshot.png", "desktop/build/appicon.png" -DestinationPath "${name}.zip"
           $hash = (Get-FileHash -Algorithm SHA256 "${name}.zip").Hash.ToLower()
           "$hash  ${name}.zip" | Out-File -Encoding ascii "${name}.zip.sha256"
 
@@ -160,7 +160,7 @@ jobs:
         run: |
           NAME="xfm-desktop-${{ needs.prepare.outputs.version }}-${{ matrix.asset }}"
           cp "desktop/build/bin/$NAME" "$NAME"
-          tar -czf "$NAME.tar.gz" "$NAME" desktop/README.md desktop/screenshot.png
+          tar -czf "$NAME.tar.gz" "$NAME" desktop/README.md desktop/screenshot.png desktop/build/appicon.png
           sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256"
 
       - name: Package (macOS)
@@ -173,8 +173,8 @@ jobs:
           test -n "$APP" || { echo "No .app bundle found"; ls -la desktop/build/bin; exit 1; }
           mkdir -p package
           mv "$APP" "package/$NAME.app"
-          cp desktop/README.md desktop/screenshot.png package/
-          tar -czf "$NAME.tar.gz" -C package "$NAME.app" README.md screenshot.png
+          cp desktop/README.md desktop/screenshot.png desktop/build/appicon.png package/
+          tar -czf "$NAME.tar.gz" -C package "$NAME.app" README.md screenshot.png appicon.png
           shasum -a 256 "$NAME.tar.gz" > "$NAME.tar.gz.sha256"
 
       - name: Upload platform asset
@@ -234,7 +234,7 @@ jobs:
           | \`xfm-desktop-$VERSION-darwin-amd64.tar.gz\` | macOS Intel |
           | \`xfm-desktop-$VERSION-darwin-arm64.tar.gz\` | macOS Apple Silicon |
 
-          Each archive contains the app (an \`.app\` bundle on macOS), README.md and screenshot.png, with a matching \`.sha256\` file.
+          Each archive contains the app (an \`.app\` bundle on macOS), README.md, screenshot.png and appicon.png, with a matching \`.sha256\` file.
 
           ### Requirements
 
