@@ -13,7 +13,7 @@ Wails 原生窗口 (WebView2 / WKWebView / WebKitGTK)
 app.go 绑定层 ──► internal/app 业务层 ──► internal/xfm CLI 封装 ──► node bin/xfm.js
 ```
 
-- 原生窗口由操作系统提供，不是浏览器里打开的网页
+- 原生窗口由操作系统提供，不是浏览器里打开的网页；`Frameless: true` + `--wails-draggable: drag` 让自绘标题栏可拖动，右上角是最小化 / 最大化 / 关闭按钮（走 Wails runtime，未注入时回退到 Go 绑定）
 - 前端零框架、零构建：原生 HTML/CSS/JS，`frontend/build.js` 只是把三个文件复制到 `dist/` 供 `go:embed` 嵌入
 - 同一份前端也支持 HTTP 调试模式：检测到 Wails 绑定就用绑定，否则回退到 `fetch('/api/...')`
 
@@ -45,7 +45,11 @@ Windows 可直接运行 `scripts/build.bat`，Unix 用 `sh scripts/build.sh`。
 - **新建站点**：调用 `xfm create <name> --template=blog`
 - **构建 / 清理**：调用 `xfm build` 与 `xfm clean`，命令输出在底部抽屉里查看
 - **预览**：启动 `xfm dev`，自动分配空闲端口（从 4173 起），用系统浏览器打开预览；可随时停止
-- **新建内容**：给站点执行 `xfm new post|page|draft <标题>`
+- **新建内容**：给站点执行 `xfm new post|page|draft <标题>`，创建成功立刻弹出编辑器
+- **内容编辑**：站点管理 →「内容编辑」列出 `content/` 下全部 Markdown，点击即编辑；`Ctrl+S` / 保存按钮写回磁盘，未保存时关闭会提示
+- **主题 / 插件**：站点管理 →「主题 / 插件」输入短名（如 `butterfly`、`rss`）或完整包名，`npm install` 到站点；已装包可一键「启用」主题或卸载
+- **站点设置**：常用字段（标题、描述、作者、语言、URL、base、主题）表单化保存，原位替换不破坏配置格式；含表达式的字段提示用「编辑配置文件」全文修改
+- **配置文件全文编辑**：在编辑器里直接改 `xfm.config.*` 并保存
 - **站点信息 / 打开目录**：`xfm info` 与系统文件管理器
 - **设置**：工作目录、CLI 路径；保存在用户配置目录（`UserConfigDir/xfm-desktop/settings.json`）
 
@@ -62,7 +66,10 @@ desktop/
 │   └── platform_*.go          # 隐藏控制台窗口
 ├── internal/app/              # 业务层（Wails 绑定与 HTTP 调试共用）
 │   ├── sites.go               # 站点发现与摘要
-│   └── server.go              # 导出操作 + dev 进程管理 + HTTP handler
+│   ├── manage.go              # 配置/内容读写、字段替换、路径安全
+│   ├── packages.go            # npm 主题/插件安装与卸载
+│   ├── server.go              # 导出操作 + dev 进程管理 + HTTP handler
+│   └── *_test.go              # 站点发现、配置/内容管理单测
 ├── internal/ui/web/           # HTTP 调试模式使用的界面源文件
 ├── frontend/                  # Wails 原生窗口前端（index/style/app + build.js + dist）
 └── scripts/                   # 构建脚本
@@ -78,13 +85,22 @@ desktop/
 | `BuildSite(path, flags)` | 构建 |
 | `CleanSite(path)` | 清理输出目录 |
 | `GetInfo(path)` | `xfm info` |
-| `NewContent(path, layout, title)` | 新建文章/页面/草稿 |
+| `NewContent(path, layout, title)` | 新建文章/页面/草稿，返回新文件相对路径 |
+| `GetSiteDetail(path)` | 配置全文、常用字段、内容列表、已装主题/插件 |
+| `SaveSiteConfig(path, content)` | 全文保存配置文件 |
+| `SaveSiteFields(path, fieldsJSON)` | 原位替换常用字段 |
+| `InstallPackage(path, kind, name, dev)` | `npm install` 主题/插件包 |
+| `UninstallPackage(path, name)` | `npm uninstall` 已装包 |
+| `ReadContent(path, rel)` / `WriteContent(path, rel, content)` | 读写 `content/` 下的 Markdown |
 | `StartDev(path, port)` | 启动预览，返回 URL |
 | `StopDev(path)` | 停止预览 |
 | `OpenFolder(path)` | 打开项目目录 |
 | `OpenURL(url)` | 用系统浏览器打开本地预览 |
+| `WindowMinimise()` / `WindowToggleMaximise()` / `Quit()` | 自绘标题栏窗口按钮（runtime 回退） |
 
-业务层在 `internal/app/server.go` 同时暴露等价的 HTTP API（`/api/state`、`/api/build` 等），便于在普通浏览器里调试界面。
+业务层在 `internal/app/server.go` 同时暴露等价的 HTTP API（`/api/state`、`/api/build`、`/api/site/*`、`/api/content/*` 等），便于在普通浏览器里调试界面。读写一律经 `siteFile` 做路径校验：内容文件必须在 `content/`（或配置的 `contentDir`）下，且只能是 `.md`，配置文件只允许站点根部的已知文件名。
+
+包安装只接受官方前缀 `xfmpress-theme-*` / `xfm-plugin-*`（含 scoped 插件），执行 `npm install --no-audit --no-fund [--save-dev]`，超时 3 分钟，不经 shell，避免命令注入。
 
 ## 测试
 
@@ -92,7 +108,7 @@ desktop/
 go test ./...
 ```
 
-覆盖 CLI 定位、命令输出/退出码捕获、站点发现、配置解析。
+覆盖 CLI 定位、命令输出/退出码捕获、站点发现、配置解析、字段替换、路径越界防护、包名规整、内容读写。
 
 ## 发布 Release
 
