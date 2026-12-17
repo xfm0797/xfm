@@ -11,10 +11,10 @@ to `0.5.0`; the cycle repeats (`0.5.1` … `0.5.99` → `0.6.0`).
 
 ### Added
 
-- **Go desktop workbench** in `desktop/` (branch `go-xfmpress`): a single-binary Go shell that wraps
-  the CLI. It serves an embedded web UI on localhost, discovers sites in a workspace, runs
-  build/clean/info/new/create, manages preview servers and opens project folders. Zero third-party
-  Go dependencies and no CGO; see `desktop/README.md`.
+- **Go + Wails desktop workbench** in `desktop/` (branch `go-xfmpress`): a native window wrapping the
+  CLI. It discovers sites in a workspace, runs build/clean/info/new/create, manages preview servers
+  and opens project folders. The zero-build static frontend calls Go methods through Wails bindings;
+  see `desktop/README.md`.
 
 ## [0.4.25] - 2026-12-17
 

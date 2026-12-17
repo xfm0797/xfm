@@ -45,14 +45,14 @@ disagree, the manual wins.
 | [Architecture](https://doc.lovou.pw/docs/xfmpress/architecture/) | render pipeline, worker pool, cache fingerprints, reading the bench | understanding internals |
 | [Changelog](https://doc.lovou.pw/docs/xfmpress/changelog/) | release history from v0.1.0 onward | evaluating an upgrade |
 
-### Desktop app (Go)
+### Desktop app (Go + Wails)
 
-[`desktop/`](desktop/README.md) is a single-binary Go shell around the CLI. It serves an embedded
-web UI on localhost, discovers sites in a workspace, builds/cleans them, launches preview servers,
-creates posts and pages, and opens project folders. No third-party Go dependencies and no CGO.
+[`desktop/`](desktop/README.md) is a native Wails window wrapping the CLI. It discovers sites in a
+workspace, builds/cleans them, launches preview servers, creates posts and pages, and opens project
+folders. The frontend is zero-build static HTML/CSS/JS bound directly to Go methods.
 
 ```bash
-cd desktop && go run .     # opens http://127.0.0.1:8750/
+cd desktop && wails dev    # native window with hot reload
 ```
 
 ## Performance

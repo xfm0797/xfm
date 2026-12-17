@@ -42,13 +42,13 @@ xfm build            # 生产构建
 | [架构与性能](https://doc.lovou.pw/docs/xfmpress/architecture/) | 渲染管线、worker 池、缓存指纹、bench 读法 | 想搞懂原理 |
 | [版本记录](https://doc.lovou.pw/docs/xfmpress/changelog/) | v0.1.0 以来的版本主线 | 评估升级 |
 
-### Go 桌面工作台
+### Go + Wails 桌面工作台
 
-[`desktop/`](desktop/README.md) 是用 Go 封装 CLI 的单文件桌面程序：内嵌 Web 界面跑在本地端口，
-可发现工作区站点、构建/清理、启动预览、新建文章与页面、打开项目目录。零第三方 Go 依赖、零 CGO。
+[`desktop/`](desktop/README.md) 是用 Go + Wails 封装 CLI 的**原生桌面窗口**：可发现工作区站点、
+构建/清理、启动预览、新建文章与页面、打开项目目录。前端是零构建的静态 HTML/CSS/JS，直接绑定 Go 方法。
 
 ```bash
-cd desktop && go run .     # 自动打开 http://127.0.0.1:8750/
+cd desktop && wails dev    # 原生窗口，支持热重载
 ```
 
 ## 性能
