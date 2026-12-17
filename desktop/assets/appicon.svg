@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="XFM Desktop">
+  <!-- XFM Desktop app icon. Brand-matched with the xfmpress nav theme / OG card:
+       teal -> blue diagonal gradient, rounded squircle, soft glow, dot-matrix mark
+       and the "xfm" wordmark used by the desktop workbench. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0ea5a4"/>
+      <stop offset="0.55" stop-color="#159fbf"/>
+      <stop offset="1" stop-color="#3b8fe0"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="round">
+      <rect width="1024" height="1024" rx="224"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#round)">
+    <rect width="1024" height="1024" fill="url(#bg)"/>
+    <circle cx="900" cy="60" r="380" fill="url(#glow)"/>
+    <circle cx="100" cy="1000" r="330" fill="url(#glow)" opacity="0.7"/>
+
+    <!-- subtle inner edge -->
+    <rect x="9" y="9" width="1006" height="1006" rx="216" fill="none"
+          stroke="#ffffff" stroke-opacity="0.22" stroke-width="3"/>
+
+    <!-- the 2x2 dot matrix from the nav theme favicon / OG card -->
+    <g fill="#ffffff" fill-opacity="0.62">
+      <circle cx="806" cy="206" r="19"/>
+      <circle cx="870" cy="206" r="19"/>
+      <circle cx="806" cy="270" r="19"/>
+      <circle cx="870" cy="270" r="19"/>
+    </g>
+
+    <!-- wordmark; Segoe UI Bold matches the workbench brand-mark -->
+    <text x="512" y="500" text-anchor="middle" dominant-baseline="central"
+          font-family="Segoe UI, -apple-system, 'Helvetica Neue', Arial, sans-serif"
+          font-size="336" font-weight="700" letter-spacing="-4" fill="#ffffff">xfm</text>
+  </g>
+</svg>

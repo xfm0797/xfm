@@ -28,7 +28,8 @@ Thumbs.db
 .tools/
 desktop/xfm-desktop
 desktop/xfm-desktop.exe
-desktop/build/
+desktop/build/**
+!desktop/build/appicon.png
 desktop/frontend/wailsjs/
 desktop/frontend/package.json.md5
 !desktop/frontend/dist/
