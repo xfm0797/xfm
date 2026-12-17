@@ -9,10 +9,10 @@ layout: post.html
 
 # 主题开发指南
 
-XFM 的主题就是一个目录：
+XFM 的主题就是一个目录（可以放在站点内，也可以作为 npm 包发布）：
 
 ```
-themes/my-theme/
+my-theme/
 ├── layouts/         # 页面骨架
 │   ├── base.html    # 基础布局
 │   ├── post.html    # 文章页
@@ -20,6 +20,8 @@ themes/my-theme/
 ├── partials/        # 可复用片段
 └── assets/          # 样式与脚本
 ```
+
+官方主题以 `xfmpress-theme-*` 发布：`npm i -D xfmpress-theme-nav` 后在配置里写 `theme: 'nav'`；装上的包优先于内核自带的回退副本。自己写的主题可以直接把目录放到站点下，用 `theme: './my-theme'` 引用。
 
 ## 模板语法
 
@@ -89,8 +91,9 @@ themes/my-theme/
 3. **样式使用 CSS 变量**：方便用户覆盖主题色
 4. **不要依赖构建时 JavaScript**：产出必须是纯静态 HTML
 
-一条命令切换主题：
+切换主题是在配置文件里改 `theme` 字段（`xfm build` 没有 `--theme` 参数）：
 
-```bash
-xfm build --theme=themes/minimal
+```js
+// xfm.config.mjs
+export default { theme: 'my-theme' };
 ```

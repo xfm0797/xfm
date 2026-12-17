@@ -11,4 +11,5 @@ description: 零依赖的 Node.js 静态站点生成器，多线程渲染、主�
 
 - 仓库：[xfm0797/xfm](https://github.com/xfm0797/xfm)
 - 安装：`npm i -g xfmpress`
+- 主题与插件按需装：`npm i -D xfmpress-theme-nav xfm-plugin-rss`
 - 上手：`xfm create my-blog --template=blog && xfm dev my-blog`

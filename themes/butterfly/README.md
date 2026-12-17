@@ -1,19 +1,25 @@
 # xfm butterfly 主题
 
-仿 [hexo-theme-butterfly](https://github.com/jerryc127/hexo-theme-butterfly) 视觉风格的 xfmpress 内置主题：毛玻璃固定导航、全屏渐变/图片横幅、封面在右的横向文章卡、右侧作者卡与标签云、时间线归档、深浅色切换、阅读进度条与回到顶部。
+仿 [hexo-theme-butterfly](https://github.com/jerryc127/hexo-theme-butterfly) 视觉风格的 xfmpress 主题：毛玻璃固定导航、全屏渐变/图片横幅、封面在右的横向文章卡、右侧作者卡与标签云、时间线归档、深浅色切换、阅读进度条与回到顶部。
 
 零依赖、零构建：模板引擎用 xfm 内置的 `{% extend %} / {% block %} / {% include %}`，样式与脚本纯手写。
 
 ## 启用
 
-站点配置里指定主题即可：
+主题以 npm 包发布，装上后用短名配置即可（安装的包优先于内核自带的回退副本）：
+
+```bash
+npm i -D xfmpress-theme-butterfly
+```
 
 ```js
 // xfm.config.mjs
 export default {
-  theme: 'themes/butterfly', // 或简写 'butterfly'
+  theme: 'butterfly',
 };
 ```
+
+内核仍内置同名主题作回退，不装包也能用 `theme: 'themes/butterfly'` 继续构建。
 
 ## 可选站点字段
 
@@ -54,4 +60,4 @@ cover: /img/hello.jpg   # 建议根绝对路径或外链；Page Bundle 里可写
 
 ## 与其它主题共存
 
-主题目录互不影响；从 `themes/default` 切回来改回 `theme: 'themes/default'` 即可。深浅色偏好存在 `localStorage`（键 `xfm-theme-butterfly`），跟随系统 `prefers-color-scheme`。
+主题目录互不影响；切回默认主题把配置改回 `theme: 'default'` 即可（需要时先 `npm i -D xfmpress-theme-default`）。深浅色偏好存在 `localStorage`（键 `xfm-theme-butterfly`），跟随系统 `prefers-color-scheme`。

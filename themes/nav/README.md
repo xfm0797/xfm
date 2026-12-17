@@ -6,6 +6,12 @@
 
 ## 启用
 
+主题以 npm 包发布，装上后用短名配置即可（安装的包优先于内核自带的回退副本）：
+
+```bash
+npm i -D xfmpress-theme-nav
+```
+
 ```js
 // xfm.config.mjs
 export default {
@@ -14,7 +20,7 @@ export default {
 };
 ```
 
-完整可运行示例见仓库的 `examples/nav/`。
+不装包也能用内核内置的回退副本：`theme: 'themes/nav'`。完整可运行示例见仓库的 `examples/nav/`。
 
 ## 站点数据
 

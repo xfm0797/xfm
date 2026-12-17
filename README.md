@@ -132,7 +132,7 @@ export default {
     nav: [{ title: 'Posts', url: '/' }],
     // languages: ['en', 'zh-CN'],   // i18n: hreflang + a language switcher; a single language = no extra output
   },
-  theme: 'default',                  // theme name or path
+  theme: 'default',                  // npm theme short name / package, or a local path
   plugins: ['sitemap', 'rss'],       // optional — installed xfm-plugin-* deps load anyway
                                      // (short name → xfm-plugin-<name>; './plugins/x.js' → local file)
   seo: { image: '/og.png', twitter: '@handle' }, // used by xfm-plugin-seo

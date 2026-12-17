@@ -131,7 +131,7 @@ export default {
     nav: [{ title: '文章', url: '/' }],
     // languages: ['zh-CN', 'en'],   // 开启多语言：注入 hreflang + 语言切换；单语不产生任何额外输出
   },
-  theme: 'default',                  // 主题名或路径
+  theme: 'default',                  // 主题短名 / npm 包名，或本地路径
   plugins: ['sitemap', 'rss'],       // 可选 —— 装好的 xfm-plugin-* 依赖本来就会自动加载
                                      // （短名 → xfm-plugin-<name>；'./plugins/x.js' → 站点内本地插件）
   seo: { image: '/og.png', twitter: '@handle' }, // xfm-plugin-seo 用
@@ -350,7 +350,7 @@ export default {
 
 每个包都有自己的 README，写了安装方式、可选项与产物。
 
-`related` 在渲染前按标签（3 分）/ 分类（2 分）/ 系列（3 分）加权算好写进 `page.data.related`，因此不会让渲染退回单线程；两套主题只要发现这个键就渲染推荐区块。`seo` 不会重复注入模板里已经手写的 canonical / `og:*`。`minify` 跳过 `<pre>`、`<code>`、`<textarea>`、`<script>`、`<style>`，dev 模式完全不执行。
+`related` 在渲染前按标签（3 分）/ 分类（2 分）/ 系列（3 分）加权算好写进 `page.data.related`，因此不会让渲染退回单线程；主题只要发现这个键就渲染推荐区块。`seo` 不会重复注入模板里已经手写的 canonical / `og:*`。`minify` 跳过 `<pre>`、`<code>`、`<textarea>`、`<script>`、`<style>`，dev 模式完全不执行。
 
 `image-size` 只读本地图片的头部字节（PNG / JPEG / GIF / WebP / SVG），让浏览器提前留出位置，图片加载完页面不会往下蹦一下；`deadlinks` 在构建结束后拿所有站内链接去对真实产物，列出指向空处的那几条（外链一律不发请求）；`redirect` 给每个旧地址写一个 `meta refresh` + `location.replace` 的跳转页，文章换地址不丢外链；`pwa` 让站点可安装、可离线。`comments` 与 `analytics` 会加载第三方脚本，所以默认只在生产构建生效，想本地预览就把 `dev: true` 打开。
 
