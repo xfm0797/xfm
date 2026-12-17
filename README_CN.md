@@ -42,6 +42,15 @@ xfm build            # 生产构建
 | [架构与性能](https://doc.lovou.pw/docs/xfmpress/architecture/) | 渲染管线、worker 池、缓存指纹、bench 读法 | 想搞懂原理 |
 | [版本记录](https://doc.lovou.pw/docs/xfmpress/changelog/) | v0.1.0 以来的版本主线 | 评估升级 |
 
+### Go 桌面工作台
+
+[`desktop/`](desktop/README.md) 是用 Go 封装 CLI 的单文件桌面程序：内嵌 Web 界面跑在本地端口，
+可发现工作区站点、构建/清理、启动预览、新建文章与页面、打开项目目录。零第三方 Go 依赖、零 CGO。
+
+```bash
+cd desktop && go run .     # 自动打开 http://127.0.0.1:8750/
+```
+
 ## 性能
 
 压测环境：4 核 Windows 机器、Node 22、1000 篇中文文档（约 5MB HTML 产出）。运行 `npm run bench` 可复现。
@@ -434,6 +443,7 @@ xfm/
 ├── themes/nav/         # 导航主题（搜索、favicons、OG 图、提交入口）
 ├── examples/blog/      # 可构建的示例站点
 ├── examples/nav/       # 导航主题示例站点
+├── desktop/            # Go 桌面工作台（内嵌 Web 界面，封装 CLI）
 ├── bench/bench.js      # 基准测试（分阶段耗时）
 └── test/run.js         # 205 项测试（零依赖）
 ```

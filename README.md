@@ -45,6 +45,16 @@ disagree, the manual wins.
 | [Architecture](https://doc.lovou.pw/docs/xfmpress/architecture/) | render pipeline, worker pool, cache fingerprints, reading the bench | understanding internals |
 | [Changelog](https://doc.lovou.pw/docs/xfmpress/changelog/) | release history from v0.1.0 onward | evaluating an upgrade |
 
+### Desktop app (Go)
+
+[`desktop/`](desktop/README.md) is a single-binary Go shell around the CLI. It serves an embedded
+web UI on localhost, discovers sites in a workspace, builds/cleans them, launches preview servers,
+creates posts and pages, and opens project folders. No third-party Go dependencies and no CGO.
+
+```bash
+cd desktop && go run .     # opens http://127.0.0.1:8750/
+```
+
 ## Performance
 
 Benchmark: 4-core Windows machine, Node 22, 1,000 Chinese documents (~5 MB of HTML output). Reproduce with `npm run bench`.
@@ -468,6 +478,7 @@ xfm/
 ├── themes/nav/         # link directory theme (search, favicons, OG cards, submit page)
 ├── examples/blog/      # buildable blog example
 ├── examples/nav/       # buildable navigation example
+├── desktop/            # Go desktop shell (embedded web UI, wraps the CLI)
 ├── bench/bench.js      # benchmark (per-stage timings)
 └── test/run.js         # 205 tests (zero dependencies)
 ```
