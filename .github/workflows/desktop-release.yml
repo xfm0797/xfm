@@ -210,7 +210,7 @@ jobs:
           - **macOS / Linux**: WebView2 equivalent provided by Wails (WKWebView / WebKitGTK)
           - **Node.js 18+**, plus the \`xfmpress\` CLI: \`npm i -g xfmpress\` (or set the CLI path in app settings)
 
-          See [desktop/README.md](https://github.com/xfm0797/xfm/blob/main/desktop/README.md) for usage.
+          See [desktop/README.md](https://github.com/xfm0797/xfm/blob/$TAG/desktop/README.md) for usage.
           EOF
           gh release create "$TAG" assets/* \
             --title "XFM Desktop v$VERSION" \
