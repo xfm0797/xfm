@@ -28,6 +28,11 @@ Thumbs.db
 .tools/
 desktop/xfm-desktop
 desktop/xfm-desktop.exe
+desktop/build/
+desktop/frontend/wailsjs/
+desktop/frontend/package.json.md5
+!desktop/frontend/dist/
+!desktop/frontend/dist/**
 
 # 本地工具数据（AI 会话记忆等，不入库）
 .workbuddy/

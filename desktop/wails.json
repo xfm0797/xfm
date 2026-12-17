@@ -1,0 +1,12 @@
+{
+  "name": "XFM Desktop",
+  "output:filename": "xfm-desktop",
+  "frontend:dir": "frontend",
+  "frontend:install": "npm install --no-audit --no-fund",
+  "frontend:build": "npm run build",
+  "frontend:dev:watcher": "node dev-server.js",
+  "frontend:dev:serverUrl": "http://localhost:5173",
+  "author": {
+    "name": "xfm0797"
+  }
+}

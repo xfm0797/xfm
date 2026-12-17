@@ -1,0 +1,10 @@
+{
+  "name": "xfm-desktop-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zero-build static frontend for XFM Desktop",
+  "scripts": {
+    "build": "node build.js",
+    "watch": "node build.js"
+  }
+}

@@ -20,12 +20,14 @@ import (
 	"github.com/xfm0797/xfm/desktop/internal/xfm"
 )
 
+// Settings are persisted in the user config directory.
 type Settings struct {
 	Workspace string `json:"workspace"`
 	CliHint   string `json:"cliHint"`
 }
 
-type apiResponse struct {
+// OpResult is returned by every UI-bound operation.
+type OpResult struct {
 	OK      bool   `json:"ok"`
 	Message string `json:"message,omitempty"`
 	Output  string `json:"output,omitempty"`
@@ -33,11 +35,13 @@ type apiResponse struct {
 	URL     string `json:"url,omitempty"`
 }
 
+func failed(message string) OpResult { return OpResult{Error: message} }
+
 type devProc struct {
-	Path    string    `json:"path"`
-	Port    string    `json:"port"`
-	URL     string    `json:"url"`
-	Started time.Time `json:"started"`
+	Path    string
+	Port    string
+	URL     string
+	Started time.Time
 
 	cancel context.CancelFunc
 	cmd    *exec.Cmd
@@ -60,7 +64,18 @@ type DevInfo struct {
 	Output  string    `json:"output"`
 }
 
-// Server owns settings, the CLI runtime and running dev servers.
+// StateResponse is the full snapshot consumed by the UI on startup.
+type StateResponse struct {
+	Settings Settings  `json:"settings"`
+	Sites    []Site    `json:"sites"`
+	Version  string    `json:"version"`
+	Launcher string    `json:"launcher"`
+	Devs     []DevInfo `json:"devs"`
+	Error    string    `json:"error"`
+}
+
+// Server owns settings, the CLI runtime and running dev servers. It is shared
+// by the Wails bindings and the optional localhost HTTP mode.
 type Server struct {
 	mu           sync.Mutex
 	settings     Settings
@@ -74,9 +89,7 @@ type Server struct {
 
 // NewServer loads persisted settings and resolves the CLI.
 func NewServer() *Server {
-	s := &Server{
-		devs: map[string]*devProc{},
-	}
+	s := &Server{devs: map[string]*devProc{}}
 	home, _ := os.UserConfigDir()
 	s.settingsPath = filepath.Join(home, "xfm-desktop", "settings.json")
 	if raw, err := os.ReadFile(s.settingsPath); err == nil {
@@ -95,9 +108,7 @@ func (s *Server) reconfigure() {
 	launcher, err := xfm.Resolve(s.settings.CliHint, s.settings.Workspace)
 	if err != nil {
 		s.initErr = err.Error()
-		s.runtime = nil
-		s.launcher = ""
-		s.version = ""
+		s.runtime, s.launcher, s.version = nil, "", ""
 		return
 	}
 	s.initErr = ""
@@ -120,20 +131,12 @@ func (s *Server) saveSettings() {
 	}
 }
 
-type stateResponse struct {
-	Settings Settings  `json:"settings"`
-	Sites    []Site    `json:"sites"`
-	Version  string    `json:"version"`
-	Launcher string    `json:"launcher"`
-	Devs     []DevInfo `json:"devs"`
-	Error    string    `json:"error"`
-}
-
-func (s *Server) state() stateResponse {
+// GetState returns the current snapshot.
+func (s *Server) GetState() StateResponse {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	sites, err := Discover(s.settings.Workspace)
-	st := stateResponse{
+	st := StateResponse{
 		Settings: s.settings,
 		Sites:    sites,
 		Version:  s.version,
@@ -150,52 +153,10 @@ func (s *Server) state() stateResponse {
 	return st
 }
 
-// Handler returns the HTTP handler for both the UI and the JSON API.
-func (s *Server) Handler() http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/state", s.handleState)
-	mux.HandleFunc("POST /api/settings", s.handleSettings)
-	mux.HandleFunc("POST /api/refresh", s.handleRefresh)
-	mux.HandleFunc("POST /api/create", s.handleCreate)
-	mux.HandleFunc("POST /api/build", s.handleBuild)
-	mux.HandleFunc("POST /api/clean", s.handleClean)
-	mux.HandleFunc("POST /api/info", s.handleInfo)
-	mux.HandleFunc("POST /api/new", s.handleNew)
-	mux.HandleFunc("POST /api/dev", s.handleDevStart)
-	mux.HandleFunc("POST /api/stop", s.handleDevStop)
-	mux.HandleFunc("POST /api/open", s.handleOpen)
-	mux.Handle("/", ui.Handler())
-	return mux
-}
-
-func writeJSON(w http.ResponseWriter, value any) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	_ = json.NewEncoder(w).Encode(value)
-}
-
-func decode(r *http.Request, target any) error {
-	return json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(target)
-}
-
-func (s *Server) handleState(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, s.state())
-}
-
-func (s *Server) handleRefresh(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, s.state())
-}
-
-func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
-	var body Settings
-	if err := decode(r, &body); err != nil {
-		writeJSON(w, apiResponse{Error: "请求格式错误: " + err.Error()})
-		return
-	}
+// ApplySettings updates the workspace / CLI hint and re-resolves the CLI.
+func (s *Server) ApplySettings(workspace, cliHint string) OpResult {
 	s.mu.Lock()
-	s.settings = Settings{
-		Workspace: strings.TrimSpace(body.Workspace),
-		CliHint:   strings.TrimSpace(body.CliHint),
-	}
+	s.settings = Settings{Workspace: strings.TrimSpace(workspace), CliHint: strings.TrimSpace(cliHint)}
 	if s.settings.Workspace == "" {
 		if cwd, err := os.Getwd(); err == nil {
 			s.settings.Workspace = filepath.ToSlash(cwd)
@@ -203,217 +164,169 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	s.reconfigure()
 	s.saveSettings()
+	launcher := s.launcher
 	s.mu.Unlock()
-	writeJSON(w, apiResponse{OK: true, Message: "设置已保存", Output: s.state().Launcher})
+	return OpResult{OK: true, Message: "设置已保存", Output: launcher}
 }
 
-func (s *Server) withRuntime(w http.ResponseWriter, fn func(*xfm.Runtime) apiResponse) {
+func (s *Server) withRuntime(fn func(*xfm.Runtime) OpResult) OpResult {
 	s.mu.Lock()
-	runtimeRef := s.runtime
-	errText := s.initErr
+	runtimeRef, errText := s.runtime, s.initErr
 	s.mu.Unlock()
 	if runtimeRef == nil {
-		writeJSON(w, apiResponse{Error: errText})
-		return
+		return failed(errText)
 	}
-	writeJSON(w, fn(runtimeRef))
+	return fn(runtimeRef)
 }
 
-func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Name     string `json:"name"`
-		Template string `json:"template"`
-	}
-	if err := decode(r, &body); err != nil {
-		writeJSON(w, apiResponse{Error: "请求格式错误: " + err.Error()})
-		return
-	}
-	name := strings.TrimSpace(body.Name)
+// Create scaffolds a new site in the workspace.
+func (s *Server) Create(name, template string) OpResult {
+	name = strings.TrimSpace(name)
 	if name == "" || strings.ContainsAny(name, `/\`) || name == "." || name == ".." {
-		writeJSON(w, apiResponse{Error: "站点名不合法"})
-		return
+		return failed("站点名不合法")
 	}
 	s.mu.Lock()
 	workspace := s.settings.Workspace
 	s.mu.Unlock()
-	s.withRuntime(w, func(rt *xfm.Runtime) apiResponse {
-		result := rt.Create(context.Background(), workspace, name, body.Template)
-		return resultToResponse(result, "站点已创建")
+	return s.withRuntime(func(rt *xfm.Runtime) OpResult {
+		return resultToResponse(rt.Create(context.Background(), workspace, name, template), "站点已创建")
 	})
 }
 
-func (s *Server) handleBuild(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Path  string `json:"path"`
-		Flags string `json:"flags"`
+// Build builds a site, with optional extra CLI flags.
+func (s *Server) Build(path, flags string) OpResult {
+	extra := []string{}
+	if strings.TrimSpace(flags) != "" {
+		extra = strings.Fields(flags)
 	}
-	if err := decode(r, &body); err != nil {
-		writeJSON(w, apiResponse{Error: "请求格式错误: " + err.Error()})
-		return
-	}
-	flags := []string{}
-	if strings.TrimSpace(body.Flags) != "" {
-		flags = strings.Fields(body.Flags)
-	}
-	s.withRuntime(w, func(rt *xfm.Runtime) apiResponse {
-		result := rt.Build(context.Background(), body.Path, flags...)
-		return resultToResponse(result, "构建完成")
+	return s.withRuntime(func(rt *xfm.Runtime) OpResult {
+		return resultToResponse(rt.Build(context.Background(), path, extra...), "构建完成")
 	})
 }
 
-func (s *Server) handleClean(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Path string `json:"path"`
-	}
-	if err := decode(r, &body); err != nil {
-		writeJSON(w, apiResponse{Error: "请求格式错误: " + err.Error()})
-		return
-	}
-	s.withRuntime(w, func(rt *xfm.Runtime) apiResponse {
-		result := rt.Clean(context.Background(), body.Path)
-		return resultToResponse(result, "清理完成")
+// Clean removes a site's output directory.
+func (s *Server) Clean(path string) OpResult {
+	return s.withRuntime(func(rt *xfm.Runtime) OpResult {
+		return resultToResponse(rt.Clean(context.Background(), path), "清理完成")
 	})
 }
 
-func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Path string `json:"path"`
-	}
-	if err := decode(r, &body); err != nil {
-		writeJSON(w, apiResponse{Error: "请求格式错误: " + err.Error()})
-		return
-	}
-	s.withRuntime(w, func(rt *xfm.Runtime) apiResponse {
-		result := rt.Info(context.Background(), body.Path)
-		return resultToResponse(result, "")
+// Info returns `xfm info` output for a site.
+func (s *Server) Info(path string) OpResult {
+	return s.withRuntime(func(rt *xfm.Runtime) OpResult {
+		return resultToResponse(rt.Info(context.Background(), path), "")
 	})
 }
 
-func (s *Server) handleNew(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Path   string `json:"path"`
-		Layout string `json:"layout"`
-		Title  string `json:"title"`
-	}
-	if err := decode(r, &body); err != nil {
-		writeJSON(w, apiResponse{Error: "请求格式错误: " + err.Error()})
-		return
-	}
-	s.withRuntime(w, func(rt *xfm.Runtime) apiResponse {
-		result := rt.New(context.Background(), body.Path, body.Layout, body.Title)
-		return resultToResponse(result, "内容已创建")
+// NewContent adds a post, page or draft to a site.
+func (s *Server) NewContent(path, layout, title string) OpResult {
+	return s.withRuntime(func(rt *xfm.Runtime) OpResult {
+		return resultToResponse(rt.New(context.Background(), path, layout, title), "内容已创建")
 	})
 }
 
-func (s *Server) handleDevStart(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Path string `json:"path"`
-		Port string `json:"port"`
-	}
-	if err := decode(r, &body); err != nil {
-		writeJSON(w, apiResponse{Error: "请求格式错误: " + err.Error()})
-		return
-	}
+// StartDev launches a preview server and returns its URL.
+func (s *Server) StartDev(path, port string) OpResult {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.runtime == nil {
-		writeJSON(w, apiResponse{Error: s.initErr})
-		return
+		return failed(s.initErr)
 	}
-	if _, running := s.devs[body.Path]; running {
-		writeJSON(w, apiResponse{Error: "该站点的预览已在运行"})
-		return
+	if _, running := s.devs[path]; running {
+		return failed("该站点的预览已在运行")
 	}
-	port := strings.TrimSpace(body.Port)
+	port = strings.TrimSpace(port)
 	if port == "" {
 		port = freePort(4173)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	cmd, err := s.runtime.StartDev(ctx, body.Path, port)
+	cmd, err := s.runtime.StartDev(ctx, path, port)
 	if err != nil {
 		cancel()
-		writeJSON(w, apiResponse{Error: err.Error()})
-		return
+		return failed(err.Error())
 	}
-	dev := &devProc{Path: body.Path, Port: port, URL: "http://127.0.0.1:" + port + "/", Started: time.Now(), cancel: cancel, cmd: cmd}
+	dev := &devProc{Path: path, Port: port, URL: "http://127.0.0.1:" + port + "/", Started: time.Now(), cancel: cancel, cmd: cmd}
 	cmd.Stdout = &dev.buf
 	cmd.Stderr = &dev.buf
 	if err := cmd.Start(); err != nil {
 		cancel()
-		writeJSON(w, apiResponse{Error: "启动预览失败: " + err.Error()})
-		return
+		return failed("启动预览失败: " + err.Error())
 	}
-	s.devs[body.Path] = dev
+	s.devs[path] = dev
 	go func() {
 		_ = cmd.Wait()
 		s.mu.Lock()
-		if s.devs[body.Path] == dev {
-			delete(s.devs, body.Path)
+		if s.devs[path] == dev {
+			delete(s.devs, path)
 		}
 		s.mu.Unlock()
 	}()
-	writeJSON(w, apiResponse{OK: true, Message: "预览已启动", URL: dev.URL})
+	return OpResult{OK: true, Message: "预览已启动", URL: dev.URL}
 }
 
-func (s *Server) handleDevStop(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Path string `json:"path"`
-	}
-	if err := decode(r, &body); err != nil {
-		writeJSON(w, apiResponse{Error: "请求格式错误: " + err.Error()})
-		return
-	}
+// StopDev stops the preview server for a site.
+func (s *Server) StopDev(path string) OpResult {
 	s.mu.Lock()
-	dev, ok := s.devs[body.Path]
+	dev, ok := s.devs[path]
 	if ok {
 		dev.cancel()
 		if dev.cmd.Process != nil {
 			_ = dev.cmd.Process.Kill()
 		}
-		delete(s.devs, body.Path)
+		delete(s.devs, path)
 	}
 	s.mu.Unlock()
 	if !ok {
-		writeJSON(w, apiResponse{Error: "该站点没有运行中的预览"})
-		return
+		return failed("该站点没有运行中的预览")
 	}
-	writeJSON(w, apiResponse{OK: true, Message: "预览已停止"})
+	return OpResult{OK: true, Message: "预览已停止"}
 }
 
-func (s *Server) handleOpen(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Path string `json:"path"`
-	}
-	if err := decode(r, &body); err != nil {
-		writeJSON(w, apiResponse{Error: "请求格式错误: " + err.Error()})
-		return
-	}
-	if info, err := os.Stat(body.Path); err != nil || !info.IsDir() {
-		writeJSON(w, apiResponse{Error: "目录不存在"})
-		return
+// Open reveals a directory in the system file manager.
+func (s *Server) Open(path string) OpResult {
+	if info, err := os.Stat(path); err != nil || !info.IsDir() {
+		return failed("目录不存在")
 	}
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "windows":
-		cmd = exec.Command("explorer.exe", body.Path)
+		cmd = exec.Command("explorer.exe", path)
 	case "darwin":
-		cmd = exec.Command("open", body.Path)
+		cmd = exec.Command("open", path)
 	default:
-		cmd = exec.Command("xdg-open", body.Path)
+		cmd = exec.Command("xdg-open", path)
 	}
 	xfm.HideWindow(cmd)
 	if err := cmd.Start(); err != nil {
-		writeJSON(w, apiResponse{Error: "打开目录失败: " + err.Error()})
-		return
+		return failed("打开目录失败: " + err.Error())
 	}
-	writeJSON(w, apiResponse{OK: true, Message: "已打开目录"})
+	return OpResult{OK: true, Message: "已打开目录"}
 }
 
-func resultToResponse(result xfm.Result, okMessage string) apiResponse {
-	response := apiResponse{Output: result.Output}
+// OpenURL opens a preview link in the system browser.
+func (s *Server) OpenURL(url string) OpResult {
+	if !strings.HasPrefix(url, "http://127.0.0.1:") && !strings.HasPrefix(url, "http://localhost:") {
+		return failed("只允许打开本地预览地址")
+	}
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+	case "darwin":
+		cmd = exec.Command("open", url)
+	default:
+		cmd = exec.Command("xdg-open", url)
+	}
+	if err := cmd.Start(); err != nil {
+		return failed("打开预览失败: " + err.Error())
+	}
+	return OpResult{OK: true, Message: "已在浏览器打开预览"}
+}
+
+func resultToResponse(result xfm.Result, okMessage string) OpResult {
+	response := OpResult{Output: result.Output}
 	if result.OK() {
-		response.OK = true
-		response.Message = okMessage
+		response.OK, response.Message = true, okMessage
 		return response
 	}
 	if result.Err != nil {
@@ -446,4 +359,109 @@ func freePort(start int) string {
 		}
 	}
 	return strconv.Itoa(start)
+}
+
+// ---- Optional localhost HTTP mode (handy for debugging the web UI in a browser) ----
+
+// Handler exposes the same operations over HTTP.
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, s.GetState()) })
+	mux.HandleFunc("POST /api/settings", func(w http.ResponseWriter, r *http.Request) {
+		var body Settings
+		if err := decode(r, &body); err != nil {
+			writeJSON(w, failed("请求格式错误: "+err.Error()))
+			return
+		}
+		writeJSON(w, s.ApplySettings(body.Workspace, body.CliHint))
+	})
+	mux.HandleFunc("POST /api/refresh", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, s.GetState()) })
+	mux.HandleFunc("POST /api/create", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Name     string `json:"name"`
+			Template string `json:"template"`
+		}
+		if err := decode(r, &body); err != nil {
+			writeJSON(w, failed("请求格式错误: "+err.Error()))
+			return
+		}
+		writeJSON(w, s.Create(body.Name, body.Template))
+	})
+	mux.HandleFunc("POST /api/build", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Path  string `json:"path"`
+			Flags string `json:"flags"`
+		}
+		if err := decode(r, &body); err != nil {
+			writeJSON(w, failed("请求格式错误: "+err.Error()))
+			return
+		}
+		writeJSON(w, s.Build(body.Path, body.Flags))
+	})
+	mux.HandleFunc("POST /api/clean", func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ Path string `json:"path"` }
+		if err := decode(r, &body); err != nil {
+			writeJSON(w, failed("请求格式错误: "+err.Error()))
+			return
+		}
+		writeJSON(w, s.Clean(body.Path))
+	})
+	mux.HandleFunc("POST /api/info", func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ Path string `json:"path"` }
+		if err := decode(r, &body); err != nil {
+			writeJSON(w, failed("请求格式错误: "+err.Error()))
+			return
+		}
+		writeJSON(w, s.Info(body.Path))
+	})
+	mux.HandleFunc("POST /api/new", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Path   string `json:"path"`
+			Layout string `json:"layout"`
+			Title  string `json:"title"`
+		}
+		if err := decode(r, &body); err != nil {
+			writeJSON(w, failed("请求格式错误: "+err.Error()))
+			return
+		}
+		writeJSON(w, s.NewContent(body.Path, body.Layout, body.Title))
+	})
+	mux.HandleFunc("POST /api/dev", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Path string `json:"path"`
+			Port string `json:"port"`
+		}
+		if err := decode(r, &body); err != nil {
+			writeJSON(w, failed("请求格式错误: "+err.Error()))
+			return
+		}
+		writeJSON(w, s.StartDev(body.Path, body.Port))
+	})
+	mux.HandleFunc("POST /api/stop", func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ Path string `json:"path"` }
+		if err := decode(r, &body); err != nil {
+			writeJSON(w, failed("请求格式错误: "+err.Error()))
+			return
+		}
+		writeJSON(w, s.StopDev(body.Path))
+	})
+	mux.HandleFunc("POST /api/open", func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ Path string `json:"path"` }
+		if err := decode(r, &body); err != nil {
+			writeJSON(w, failed("请求格式错误: "+err.Error()))
+			return
+		}
+		writeJSON(w, s.Open(body.Path))
+	})
+	mux.Handle("/", ui.Handler())
+	return mux
+}
+
+func writeJSON(w http.ResponseWriter, value any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_ = json.NewEncoder(w).Encode(value)
+}
+
+func decode(r *http.Request, target any) error {
+	return json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(target)
 }
