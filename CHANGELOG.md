@@ -9,6 +9,8 @@ to `0.5.0`; the cycle repeats (`0.5.1` … `0.5.99` → `0.6.0`).
 
 ## [Unreleased]
 
+## [0.4.25] - 2026-12-17
+
 ### Changed
 
 - **Themes are now separate npm packages**: `xfmpress-theme-default`, `xfmpress-theme-docs`,
