@@ -1,0 +1,46 @@
+{% extend "base.html" %}
+{% block title %}{{ page.title }} · {{ site.title }}{% endblock %}
+{% block main %}
+<section class="page-hero">
+  <div class="wrap">
+    <nav class="breadcrumb" aria-label="面包屑"><a href="/">首页</a><span aria-hidden="true">/</span><span>{{ page.title }}</span></nav>
+    <p class="eyebrow"><span class="eyebrow-line"></span>{{ page.data.eyebrow | default('联系我们') }}</p>
+    <h1>{{ page.title }}</h1>
+    {% if page.desc %}<p class="page-lead">{{ page.desc }}</p>{% endif %}
+  </div>
+</section>
+
+<div class="wrap contact-layout">
+  <div class="contact-info">
+    <h2>直接联系</h2>
+    <p>无论是产品咨询、方案评估还是商务合作，我们都会在一个工作日内回复。</p>
+    <dl class="contact-list">
+      {% if site.contact.phone %}<div><dt>咨询热线</dt><dd><a href="tel:{{ site.contact.phone }}">{{ site.contact.phone }}</a></dd></div>{% endif %}
+      {% if site.contact.email %}<div><dt>商务邮箱</dt><dd><a href="mailto:{{ site.contact.email }}">{{ site.contact.email }}</a></dd></div>{% endif %}
+      {% if site.contact.address %}<div><dt>办公地址</dt><dd>{{ site.contact.address }}</dd></div>{% endif %}
+      {% if site.contact.hours %}<div><dt>服务时间</dt><dd>{{ site.contact.hours }}</dd></div>{% endif %}
+    </dl>
+    {% if content %}<div class="prose contact-note">{{ content | safe }}</div>{% endif %}
+  </div>
+
+  <div class="contact-form-card">
+    <h2>{{ site.contact.formTitle | default('预约产品演示') }}</h2>
+    <p class="form-lead">{{ site.contact.formDesc | default('填写以下信息，我们会尽快与你取得联系。') }}</p>
+    <form id="lead-form" data-action="{{ site.contact.action | default('') }}" data-email="{{ site.contact.email | default('') }}">
+      <div class="form-row">
+        <label>姓名 <span>*</span><input name="name" type="text" required autocomplete="name" placeholder="你的称呼"></label>
+        <label>公司 <span>*</span><input name="company" type="text" required autocomplete="organization" placeholder="公司或团队名称"></label>
+      </div>
+      <div class="form-row">
+        <label>邮箱 <span>*</span><input name="email" type="email" required autocomplete="email" placeholder="name@company.com"></label>
+        <label>电话<input name="phone" type="tel" autocomplete="tel" placeholder="选填"></label>
+      </div>
+      <label>需求描述
+        <textarea name="message" rows="5" placeholder="简单描述业务场景、团队规模与关注的产品…"></textarea>
+      </label>
+      <button class="btn btn-primary btn-block" type="submit">{{ site.contact.submitText | default('提交需求') }} <span aria-hidden="true">→</span></button>
+      <p class="form-hint" id="form-hint" role="status">提交即表示同意我们就本次咨询与你联系。</p>
+    </form>
+  </div>
+</div>
+{% endblock %}

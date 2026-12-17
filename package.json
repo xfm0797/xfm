@@ -18,6 +18,7 @@
     "bin",
     "lib",
     "themes",
+    "!themes/company",
     "INSTALL.md",
     "README_CN.md",
     "INSTALL_CN.md",

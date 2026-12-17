@@ -1,0 +1,29 @@
+{% extend "base.html" %}
+{% block title %}{{ page.title }} · {{ site.title }}{% endblock %}
+{% block main %}
+<section class="page-hero">
+  <div class="wrap">
+    <nav class="breadcrumb" aria-label="面包屑"><a href="/">首页</a><span aria-hidden="true">/</span><span>{{ page.title }}</span></nav>
+    <p class="eyebrow"><span class="eyebrow-line"></span>{{ page.data.eyebrow | default('关于我们') }}</p>
+    <h1>{{ page.title }}</h1>
+    {% if page.desc %}<p class="page-lead">{{ page.desc }}</p>{% endif %}
+  </div>
+</section>
+
+<div class="wrap page-layout">
+  <article class="content-card prose">{{ content | safe }}</article>
+  <aside class="page-aside">
+    <div class="aside-card">
+      <h3>需要进一步了解？</h3>
+      <p>产品顾问可以为你安排一对一演示，并解答部署、集成与采购相关问题。</p>
+      <a class="btn btn-primary btn-block" href="{{ site.cta.url | default('/contact/') }}">{{ site.cta.buttonText | default('预约演示') }} <span aria-hidden="true">→</span></a>
+      {% if site.contact.email %}<p class="aside-mail"><a href="mailto:{{ site.contact.email }}">{{ site.contact.email }}</a></p>{% endif %}
+    </div>
+  </aside>
+</div>
+
+<div class="wrap comment-slot-wrap">
+  <div class="comment-slot" data-xfm-comments></div>
+  {% if page.data.comments == true and not site.comments %}<p class="comment-hint">留言区需要安装 <code>xfm-plugin-comments</code> 后才会显示。</p>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,258 @@
+{% extend "base.html" %}
+{% block title %}{{ site.title }}{% if site.slogan %} · {{ site.slogan }}{% endif %}{% endblock %}
+
+{% block main %}
+{# 一切企业信息都可用站点配置 site.* 或 data/*.json 驱动；set 必须放在 block 内 #}
+{% set products = site.products %}
+{% if not products %}{% set products = site.data.products.items %}{% endif %}
+{% if not products %}{% set products = site.data.products %}{% endif %}
+{% set features = site.features %}
+{% if not features %}{% set features = site.data.features %}{% endif %}
+{% set stats = site.stats %}
+{% if not stats %}{% set stats = site.data.stats %}{% endif %}
+{% set clients = site.clients %}
+{% if not clients %}{% set clients = site.data.clients %}{% endif %}
+{% set cases = site.cases %}
+{% if not cases %}{% set cases = site.data.cases %}{% endif %}
+{% set solutions = site.solutions %}
+{% if not solutions %}{% set solutions = site.data.solutions %}{% endif %}
+{% set hero = site.hero %}
+{% set heroTitle = site.title %}
+{% if hero.title %}{% set heroTitle = hero.title %}{% endif %}
+{% set heroDesc = site.description %}
+{% if hero.description %}{% set heroDesc = hero.description %}{% endif %}
+{% set ctaUrl = site.cta.url || '/contact/' %}
+{% set ctaText = site.cta.buttonText || '预约演示' %}
+{% set latest = posts.slice(0, 3) %}
+
+<!-- ============ Hero ============ -->
+<section class="hero">
+  <div class="hero-grid" aria-hidden="true"></div>
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="wrap hero-inner">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="eyebrow-line"></span>{{ hero.eyebrow | default('企业级产品与服务') }}</p>
+      <h1>{{ heroTitle }}</h1>
+      {% if heroDesc %}<p class="hero-desc">{{ heroDesc }}</p>{% endif %}
+      <div class="hero-actions">
+        <a class="btn btn-light" href="{{ hero.primary.url | default(ctaUrl) }}">{{ hero.primary.text | default(ctaText) }} <span aria-hidden="true">→</span></a>
+        <a class="btn btn-ghost-light" href="{{ hero.secondary.url | default('/products/') }}">{{ hero.secondary.text | default('查看产品') }}</a>
+      </div>
+      {% if hero.note %}<p class="hero-note">{{ hero.note }}</p>{% endif %}
+    </div>
+
+    <div class="hero-visual" aria-hidden="true">
+      <div class="mock-window">
+        <div class="mock-bar">
+          <span class="mock-dots"><i></i><i></i><i></i></span>
+          <span class="mock-title">console.xfm / overview</span>
+        </div>
+        <div class="mock-body">
+          <div class="mock-side">
+            <span class="mock-logo"></span>
+            <span class="mock-nav active"></span><span class="mock-nav"></span><span class="mock-nav"></span>
+            <span class="mock-nav short"></span><span class="mock-nav"></span>
+          </div>
+          <div class="mock-main">
+            <div class="mock-head"><span class="mock-h1"></span><span class="mock-pill"></span></div>
+            <div class="mock-cards">
+              <div class="mock-card"><span></span><b></b></div>
+              <div class="mock-card"><span></span><b></b></div>
+              <div class="mock-card"><span></span><b></b></div>
+            </div>
+            <div class="mock-chart">
+              <i style="--h:38%"></i><i style="--h:56%"></i><i style="--h:44%"></i><i style="--h:70%"></i>
+              <i style="--h:60%"></i><i style="--h:86%"></i><i style="--h:74%"></i><i style="--h:100%"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="mock-float"><span class="mock-float-icon">↗</span><span>业务增长<b>+32.8%</b></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 客户信任栏 ============ -->
+{% if clients.length %}
+<section class="trust-bar">
+  <div class="wrap trust-inner">
+    <p class="trust-label">{{ site.trustLabel | default('值得信赖的选择') }}</p>
+    <div class="trust-logos">
+      {% for c in clients %}<span class="trust-logo">{% if c.name %}{{ c.name }}{% else %}{{ c }}{% endif %}</span>{% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- ============ 产品矩阵 ============ -->
+{% if products.length %}
+<section class="section" id="products">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow"><span class="eyebrow-line"></span>{{ site.productsLabel | default('产品矩阵') }}</p>
+        <h2>{{ site.productsTitle | default('为不同规模的业务而构建') }}</h2>
+      </div>
+      <p class="section-lead">{{ site.productsDesc | default('从启动到规模化，模块化产品组合覆盖每一个阶段的核心需求。') }}</p>
+    </div>
+
+    <div class="product-grid">
+      {% for p in products %}
+      <a class="product-card" href="{{ p.url | default('#products') }}">
+        <span class="pc-index">0{{ loop.index }}</span>
+        <span class="pc-icon">{{ p.icon | default('◈') }}</span>
+        {% if p.badge %}<span class="pc-badge">{{ p.badge }}</span>{% endif %}
+        <h3>{{ p.name }}</h3>
+        {% if p.tagline %}<p class="pc-tagline">{{ p.tagline }}</p>{% endif %}
+        {% if p.desc %}<p class="pc-desc">{{ p.desc }}</p>{% endif %}
+        {% if p.features.length %}
+        <ul class="pc-features">
+          {% for f in p.features %}<li>{{ f }}</li>{% endfor %}
+        </ul>
+        {% endif %}
+        <span class="pc-link">了解详情 <span aria-hidden="true">→</span></span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- ============ 核心能力 ============ -->
+{% if features.length %}
+<section class="section section-alt" id="features">
+  <div class="wrap">
+    <div class="section-head center">
+      <div>
+        <p class="eyebrow"><span class="eyebrow-line"></span>{{ site.featuresLabel | default('核心能力') }}</p>
+        <h2>{{ site.featuresTitle | default('稳定、可控、可持续') }}</h2>
+        <p class="section-lead">{{ site.featuresDesc | default('把复杂留在底层，把简单留给使用产品的人。') }}</p>
+      </div>
+    </div>
+    <div class="feature-grid">
+      {% for f in features %}
+      <div class="feature-card">
+        <span class="feature-icon">{{ f.icon | default('✦') }}</span>
+        <h3>{{ f.title }}</h3>
+        <p>{{ f.desc }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- ============ 数据指标 ============ -->
+{% if stats.length %}
+<section class="metrics">
+  <div class="wrap metrics-inner">
+    {% for s in stats %}
+    <div class="metric">
+      <p class="metric-value"><span data-count="{{ s.value }}">{{ s.value }}</span>{% if s.suffix %}<em>{{ s.suffix }}</em>{% endif %}</p>
+      <p class="metric-label">{{ s.label }}</p>
+      {% if s.desc %}<p class="metric-desc">{{ s.desc }}</p>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- ============ 解决方案 ============ -->
+{% if solutions.length %}
+<section class="section" id="solutions">
+  <div class="wrap solutions-inner">
+    <div class="solutions-copy">
+      <p class="eyebrow"><span class="eyebrow-line"></span>{{ site.solutionsLabel | default('解决方案') }}</p>
+      <h2>{{ site.solutionsTitle | default('贴合真实业务场景') }}</h2>
+      <p class="section-lead">{{ site.solutionsDesc | default('从试点到全面落地，按行业与团队规模提供可执行的路径。') }}</p>
+      <a class="btn btn-primary" href="{{ ctaUrl }}">{{ ctaText }} <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="solutions-list">
+      {% for s in solutions %}
+      <div class="solution-item">
+        <span class="solution-num">0{{ loop.index }}</span>
+        <div>
+          <h3>{{ s.title }}</h3>
+          <p>{{ s.desc }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- ============ 客户案例 ============ -->
+{% if cases.length %}
+<section class="section section-alt" id="cases">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow"><span class="eyebrow-line"></span>{{ site.casesLabel | default('客户案例') }}</p>
+        <h2>{{ site.casesTitle | default('他们正在用它创造价值') }}</h2>
+      </div>
+      <p class="section-lead">{{ site.casesDesc | default('来自不同行业的真实实践，结果比描述更有说服力。') }}</p>
+    </div>
+    <div class="case-grid">
+      {% for c in cases %}
+      <article class="case-card">
+        {% if c.tag %}<span class="case-tag">{{ c.tag }}</span>{% endif %}
+        {% if c.metric %}<p class="case-metric">{{ c.metric }}{% if c.metricLabel %}<span>{{ c.metricLabel }}</span>{% endif %}</p>{% endif %}
+        <h3>{{ c.title }}</h3>
+        <p>{{ c.desc }}</p>
+        {% if c.client %}<p class="case-client">— {{ c.client }}</p>{% endif %}
+        {% if c.url %}<a class="case-link" href="{{ c.url }}">查看案例 <span aria-hidden="true">→</span></a>{% endif %}
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- ============ 新闻动态 ============ -->
+{% if latest.length %}
+<section class="section" id="news">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow"><span class="eyebrow-line"></span>{{ site.newsLabel | default('新闻动态') }}</p>
+        <h2>{{ site.newsTitle | default('产品与公司的近期进展') }}</h2>
+      </div>
+      {% if site.newsUrl %}<a class="link-more" href="{{ site.newsUrl }}">全部动态 <span aria-hidden="true">→</span></a>{% endif %}
+    </div>
+    <div class="news-grid">
+      {% for n in latest %}
+      <a class="news-card" href="{{ n.url }}">
+        <div class="news-meta"><time>{{ n.date }}</time>{% if n.category %}<span class="news-cat">{{ n.category }}</span>{% endif %}</div>
+        <h3>{{ n.title }}</h3>
+        <p>{{ n.desc || n.excerpt }}</p>
+        <span class="news-link">阅读全文 <span aria-hidden="true">→</span></span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if content %}
+<section class="section"><div class="wrap prose">{{ content | safe }}</div></section>
+{% endif %}
+
+<!-- ============ 行动号召 ============ -->
+<section class="cta-section">
+  <div class="wrap">
+    <div class="cta-panel">
+      <div class="cta-glow" aria-hidden="true"></div>
+      <div class="cta-copy">
+        <p class="eyebrow eyebrow-light"><span class="eyebrow-line"></span>{{ site.cta.eyebrow | default('下一步') }}</p>
+        <h2>{{ site.cta.title | default('聊聊你的业务，我们给出可落地的方案') }}</h2>
+        <p>{{ site.cta.description | default('留下需求，产品顾问将在一个工作日内与你联系，安排演示与试用。') }}</p>
+      </div>
+      <div class="cta-actions">
+        <a class="btn btn-light" href="{{ ctaUrl }}">{{ ctaText }} <span aria-hidden="true">→</span></a>
+        {% if site.contact.phone %}<p class="cta-tel">或致电 {{ site.contact.phone }}</p>{% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

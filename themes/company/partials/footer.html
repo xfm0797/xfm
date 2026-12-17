@@ -1,0 +1,50 @@
+{% set plist = site.products %}
+{% if not plist %}{% set plist = site.data.products.items %}{% endif %}
+{% if not plist %}{% set plist = site.data.products %}{% endif %}
+{% set flinks = site.footerLinks %}
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="footer-brand-col">
+        <a class="brand" href="/" aria-label="{{ site.title }} 首页">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="22" height="22" fill="none">
+              <rect x="3" y="3" width="26" height="26" rx="7" fill="#1e56e8"/>
+              <rect x="9" y="17" width="4.5" height="7" rx="1.4" fill="#fff" opacity=".72"/>
+              <rect x="15.75" y="12" width="4.5" height="12" rx="1.4" fill="#fff" opacity=".88"/>
+              <rect x="22.5" y="7.5" width="4.5" height="16.5" rx="1.4" fill="#fff"/>
+            </svg>
+          </span>
+          <span class="brand-name">{{ site.title }}</span>
+        </a>
+        <p class="footer-desc">{{ site.description }}</p>
+        {% if site.contact.email %}<a class="footer-mail" href="mailto:{{ site.contact.email }}">{{ site.contact.email }}</a>{% endif %}
+      </div>
+
+      <div class="footer-col">
+        <h3>产品与服务</h3>
+        {% for p in plist %}{% if p.url %}<a href="{{ p.url }}">{{ p.name }}</a>{% endif %}{% endfor %}
+        {% if not plist %}<a href="/">产品中心</a>{% endif %}
+      </div>
+
+      <div class="footer-col">
+        <h3>关于我们</h3>
+        {% if flinks %}{% for l in flinks %}<a href="{{ l.url }}">{{ l.title }}</a>{% endfor %}
+        {% else %}<a href="/about/">公司简介</a><a href="/contact/">联系我们</a>{% endif %}
+      </div>
+
+      <div class="footer-col">
+        <h3>联系</h3>
+        {% if site.contact.phone %}<a href="tel:{{ site.contact.phone }}">{{ site.contact.phone }}</a>{% endif %}
+        {% if site.contact.address %}<span class="footer-text">{{ site.contact.address }}</span>{% endif %}
+        <a href="{{ site.cta.url | default('/contact/') }}">{{ site.cta.buttonText | default('预约演示') }} →</a>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <p>{{ site.copyright | default('© ' + site.title) }} · <span id="year">2026</span> 版权所有</p>
+      <p class="footer-powered">由 <a href="https://github.com/xfm0797/xfm" target="_blank" rel="noopener noreferrer">xfmpress</a> 构建</p>
+    </div>
+  </div>
+</footer>
