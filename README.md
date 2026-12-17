@@ -55,6 +55,10 @@ folders. The frontend is zero-build static HTML/CSS/JS bound directly to Go meth
 cd desktop && wails dev    # native window with hot reload
 ```
 
+Pushing a `desktop-v*` tag runs `.github/workflows/desktop-release.yml`, which cross-builds Windows,
+Linux (x64/ARM64) and macOS (Intel/Apple Silicon) and publishes a GitHub Release with SHA-256
+checksums.
+
 ## Performance
 
 Benchmark: 4-core Windows machine, Node 22, 1,000 Chinese documents (~5 MB of HTML output). Reproduce with `npm run bench`.
@@ -478,7 +482,7 @@ xfm/
 ├── themes/nav/         # link directory theme (search, favicons, OG cards, submit page)
 ├── examples/blog/      # buildable blog example
 ├── examples/nav/       # buildable navigation example
-├── desktop/            # Go desktop shell (embedded web UI, wraps the CLI)
+├── desktop/            # Go + Wails native desktop app (wraps the CLI)
 ├── bench/bench.js      # benchmark (per-stage timings)
 └── test/run.js         # 205 tests (zero dependencies)
 ```

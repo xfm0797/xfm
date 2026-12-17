@@ -94,6 +94,25 @@ go test ./...
 
 覆盖 CLI 定位、命令输出/退出码捕获、站点发现、配置解析。
 
+## 发布 Release
+
+`.github/workflows/desktop-release.yml` 在推送 `desktop-v*` 标签时编译五个平台并创建 GitHub Release：
+
+```bash
+git tag -a desktop-v1.0.0 -m 'desktop-v1.0.0'
+git push origin desktop-v1.0.0
+```
+
+| 产物 | 平台 |
+| --- | --- |
+| `windows-amd64.zip` | Windows x64 |
+| `linux-amd64.tar.gz` | Linux x64 |
+| `linux-arm64.tar.gz` | Linux ARM64 |
+| `darwin-amd64.tar.gz` | macOS Intel |
+| `darwin-arm64.tar.gz` | macOS Apple Silicon |
+
+每个压缩包含可执行文件、`README.md` 与 `screenshot.png`，并附同名 `.sha256`。也可在 Actions 页手动运行 **Desktop release** 并填写版本号（留空则用 `0.0.0-dev.<运行号>`）。内核发版仍用 `vX.Y.Z` 标签，两套 tag 互不干扰。
+
 ## 当前限制
 
 - 工作区只扫描**一级子目录**，不递归

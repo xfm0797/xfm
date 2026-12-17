@@ -51,6 +51,8 @@ xfm build            # 生产构建
 cd desktop && wails dev    # 原生窗口，支持热重载
 ```
 
+推送 `desktop-v*` 标签会触发 `.github/workflows/desktop-release.yml`，编译 Windows、Linux（x64/ARM64）与 macOS（Intel/Apple Silicon）五平台产物并发布 GitHub Release，附 SHA-256 校验和。
+
 ## 性能
 
 压测环境：4 核 Windows 机器、Node 22、1000 篇中文文档（约 5MB HTML 产出）。运行 `npm run bench` 可复现。
@@ -443,7 +445,7 @@ xfm/
 ├── themes/nav/         # 导航主题（搜索、favicons、OG 图、提交入口）
 ├── examples/blog/      # 可构建的示例站点
 ├── examples/nav/       # 导航主题示例站点
-├── desktop/            # Go 桌面工作台（内嵌 Web 界面，封装 CLI）
+├── desktop/            # Go + Wails 原生桌面应用（封装 CLI）
 ├── bench/bench.js      # 基准测试（分阶段耗时）
 └── test/run.js         # 205 项测试（零依赖）
 ```

@@ -15,6 +15,10 @@ to `0.5.0`; the cycle repeats (`0.5.1` … `0.5.99` → `0.6.0`).
   CLI. It discovers sites in a workspace, runs build/clean/info/new/create, manages preview servers
   and opens project folders. The zero-build static frontend calls Go methods through Wails bindings;
   see `desktop/README.md`.
+- **Desktop release workflow** (`.github/workflows/desktop-release.yml`): pushing a `desktop-v*`
+  tag cross-builds five targets (Windows x64, Linux x64/ARM64, macOS Intel/Apple Silicon) with
+  Wails v2 and publishes a GitHub Release with archives and SHA-256 checksums. It can also be
+  started manually from the Actions page.
 
 ## [0.4.25] - 2026-12-17
 
