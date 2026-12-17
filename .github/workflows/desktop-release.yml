@@ -125,8 +125,18 @@ jobs:
           wails build -o "xfm-desktop-${{ needs.prepare.outputs.version }}-${{ matrix.asset }}.exe"
           Get-ChildItem build/bin | Format-Table Name, Length
 
-      - name: Build native app (Unix)
-        if: runner.os != 'Windows'
+      - name: Build native app (Linux)
+        if: runner.os == 'Linux'
+        working-directory: desktop
+        shell: bash
+        run: |
+          # Ubuntu 24.04 只有 webkit2gtk-4.1；Wails v2 默认按 webkit2gtk-4.0 找，
+          # 必须用 webkit2_41 标签切换 #cgo 的 pkg-config 目标，CLI 不会自动检测。
+          wails build -tags "webkit2_41" -o "xfm-desktop-${{ needs.prepare.outputs.version }}-${{ matrix.asset }}"
+          ls -lh build/bin/
+
+      - name: Build native app (macOS)
+        if: runner.os == 'macOS'
         working-directory: desktop
         shell: bash
         run: |
@@ -144,14 +154,28 @@ jobs:
           $hash = (Get-FileHash -Algorithm SHA256 "${name}.zip").Hash.ToLower()
           "$hash  ${name}.zip" | Out-File -Encoding ascii "${name}.zip.sha256"
 
-      - name: Package (Unix)
-        if: runner.os != 'Windows'
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
         shell: bash
         run: |
           NAME="xfm-desktop-${{ needs.prepare.outputs.version }}-${{ matrix.asset }}"
           cp "desktop/build/bin/$NAME" "$NAME"
           tar -czf "$NAME.tar.gz" "$NAME" desktop/README.md desktop/screenshot.png
           sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256"
+
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          NAME="xfm-desktop-${{ needs.prepare.outputs.version }}-${{ matrix.asset }}"
+          # Wails 在 macOS 上产出的是 .app bundle，不是裸二进制
+          APP=$(find desktop/build/bin -maxdepth 1 -type d -name '*.app' | head -1)
+          test -n "$APP" || { echo "No .app bundle found"; ls -la desktop/build/bin; exit 1; }
+          mkdir -p package
+          mv "$APP" "package/$NAME.app"
+          cp desktop/README.md desktop/screenshot.png package/
+          tar -czf "$NAME.tar.gz" -C package "$NAME.app" README.md screenshot.png
+          shasum -a 256 "$NAME.tar.gz" > "$NAME.tar.gz.sha256"
 
       - name: Upload platform asset
         uses: actions/upload-artifact@v4
@@ -202,7 +226,7 @@ jobs:
           | \`xfm-desktop-$VERSION-darwin-amd64.tar.gz\` | macOS Intel |
           | \`xfm-desktop-$VERSION-darwin-arm64.tar.gz\` | macOS Apple Silicon |
 
-          Each archive contains the binary, README.md and screenshot.png, with a matching \`.sha256\` file.
+          Each archive contains the app (an \`.app\` bundle on macOS), README.md and screenshot.png, with a matching \`.sha256\` file.
 
           ### Requirements
 
