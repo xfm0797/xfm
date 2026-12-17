@@ -194,6 +194,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      # gh release create 需要 git 元数据来解析仓库/标签；只下载 artifact 的 job
+      # 没有 .git，会报 "failed to run git: fatal: not a git repository"。
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
       - name: Download all platform assets
         uses: actions/download-artifact@v4
         with:
@@ -210,6 +217,7 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.prepare.outputs.tag }}
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
@@ -236,7 +244,12 @@ jobs:
 
           See [desktop/README.md](https://github.com/xfm0797/xfm/blob/$TAG/desktop/README.md) for usage.
           EOF
-          gh release create "$TAG" assets/* \
-            --title "XFM Desktop v$VERSION" \
-            --notes-file notes.md \
-            --target "$GITHUB_SHA"
+          # 重跑/补跑时 Release 可能已存在，直接补传产物而不是整步失败
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" assets/* --clobber
+          else
+            gh release create "$TAG" assets/* \
+              --title "XFM Desktop v$VERSION" \
+              --notes-file notes.md \
+              --target "$GITHUB_SHA"
+          fi
