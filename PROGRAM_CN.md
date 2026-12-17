@@ -61,7 +61,7 @@ xfmpress/
 └── README.md / README_CN.md    项目文档（英文 / 中文）
 ```
 
-主题与插件都是 npm 包：`npm i -D xfmpress-theme-nav xfm-plugin-rss`，再在 `xfm.config.mjs` 里写 `theme: 'nav'`。装上的主题包优先于本仓库内置的回退副本（`default`、`docs`、`butterfly`、`nav`）。`xfmpress-theme-company` 等后续新主题只发 npm，不打进内核包，必须自行安装。
+主题与插件都是 npm 包：`npm i -D xfmpress-theme-nav xfm-plugin-rss`，再在 `xfm.config.mjs` 里写 `theme: 'nav'`。装上的主题包优先于本仓库内置的回退副本（`default`、`docs`、`butterfly`、`nav`）。`xfmpress-theme-company`、`xfmpress-theme-enterprise`（B2B 产品目录，移植自 hexo-theme-xongyi）等后续新主题只发 npm，不打进内核包，必须自行安装。
 
 ## 从零建一个站点
 

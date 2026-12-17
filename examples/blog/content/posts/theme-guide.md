@@ -21,7 +21,7 @@ my-theme/
 └── assets/          # 样式与脚本
 ```
 
-官方主题以 `xfmpress-theme-*` 发布：`npm i -D xfmpress-theme-nav` 后在配置里写 `theme: 'nav'`；装上的包优先于内核自带的回退副本。`xfmpress-theme-company`（企业产品展示）是首个只发 npm 的新主题，内核不含副本，必须装包。自己写的主题可以直接把目录放到站点下，用 `theme: './my-theme'` 引用。
+官方主题以 `xfmpress-theme-*` 发布：`npm i -D xfmpress-theme-nav` 后在配置里写 `theme: 'nav'`；装上的包优先于内核自带的回退副本。`xfmpress-theme-company`（企业产品展示）是首个只发 npm 的新主题，`xfmpress-theme-enterprise`（B2B 产品目录，移植自 hexo-theme-xongyi）同样如此，内核不含副本，必须装包。自己写的主题可以直接把目录放到站点下，用 `theme: './my-theme'` 引用。
 
 ## 模板语法
 

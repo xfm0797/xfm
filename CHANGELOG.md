@@ -17,6 +17,13 @@ to `0.5.0`; the cycle repeats (`0.5.1` … `0.5.99` → `0.6.0`).
   `data/*.json`; ships a favicon family, OG card, cover and screenshot. See `themes/company/README.md`
   and the buildable `examples/company/` site. The core npm package excludes this theme via
   `files: ["!themes/company"]`, so it must be installed with `npm i -D xfmpress-theme-company`.
+- **New `xfmpress-theme-enterprise` theme** (npm-only): a B2B product catalog theme ported from
+  the Hexo theme `hexo-theme-xongyi`, keeping the same design language — topbar, dropdown
+  navigation, hero search, category and product card grids, news/inquiry sidebar, trust strip,
+  CTA and a dark four-column footer. Category names, descriptions and icon keys are driven by
+  `site.*` config; the search page consumes `xfm-plugin-search`'s `search.json`. Ships a favicon
+  family, OG card, cover and screenshot, plus the buildable `examples/enterprise/` site.
+  Excluded from the core pack with `files: ["!themes/enterprise"]`.
 
 ## [0.4.25] - 2026-12-17
 

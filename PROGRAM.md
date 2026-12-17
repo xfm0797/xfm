@@ -63,7 +63,8 @@ xfmpress/
 Themes and plugins are npm packages: `npm i -D xfmpress-theme-nav xfm-plugin-rss`, then set
 `theme: 'nav'` in `xfm.config.mjs`. An installed theme package takes priority over the copy
 bundled in this repository (`default`, `docs`, `butterfly`, `nav`). Newer themes such as
-`xfmpress-theme-company` are npm-only and not bundled into the core package.
+`xfmpress-theme-company` and `xfmpress-theme-enterprise` (B2B product catalog, ported from
+`hexo-theme-xongyi`) are npm-only and not bundled into the core package.
 
 ## Build a site from scratch
 
