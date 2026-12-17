@@ -155,3 +155,32 @@ func TestGetSiteDetailAndWrites(t *testing.T) {
 		t.Fatal("config text not persisted")
 	}
 }
+
+func TestAllowedURL(t *testing.T) {
+	allowed := []string{
+		"http://127.0.0.1:4173/",
+		"http://localhost:4173/",
+		OfficialSite,
+		OfficialSite + "/docs/",
+	}
+	for _, u := range allowed {
+		if !AllowedURL(u) {
+			t.Errorf("AllowedURL(%q) should be true", u)
+		}
+	}
+	blocked := []string{
+		"",
+		"https://example.com/",
+		OfficialSite + ".evil.com/",
+		"http://localhost.evil.com:4173/",
+		"file:///C:/windows/system32",
+	}
+	for _, u := range blocked {
+		if AllowedURL(u) {
+			t.Errorf("AllowedURL(%q) should be false", u)
+		}
+	}
+	if got := (&Server{}).OpenURL("https://example.com/"); got.OK || got.Error == "" {
+		t.Fatalf("OpenURL should reject external URL: %#v", got)
+	}
+}

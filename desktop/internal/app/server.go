@@ -321,10 +321,23 @@ func (s *Server) Open(path string) OpResult {
 	return OpResult{OK: true, Message: "已打开目录"}
 }
 
-// OpenURL opens a preview link in the system browser.
+// OfficialSite is the xfmpress website opened by the title bar shortcut.
+const OfficialSite = "https://xfm.loc.cc"
+
+// AllowedURL reports whether url may be handed to the system browser.
+// Only local previews and the official site are accepted, so the UI cannot be
+// tricked into launching arbitrary external addresses.
+func AllowedURL(url string) bool {
+	if strings.HasPrefix(url, "http://127.0.0.1:") || strings.HasPrefix(url, "http://localhost:") {
+		return true
+	}
+	return url == OfficialSite || strings.HasPrefix(url, OfficialSite+"/")
+}
+
+// OpenURL opens a preview link (or the official site) in the system browser.
 func (s *Server) OpenURL(url string) OpResult {
-	if !strings.HasPrefix(url, "http://127.0.0.1:") && !strings.HasPrefix(url, "http://localhost:") {
-		return failed("只允许打开本地预览地址")
+	if !AllowedURL(url) {
+		return failed("只允许打开本地预览地址或官方网站")
 	}
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
@@ -336,7 +349,10 @@ func (s *Server) OpenURL(url string) OpResult {
 		cmd = exec.Command("xdg-open", url)
 	}
 	if err := cmd.Start(); err != nil {
-		return failed("打开预览失败: " + err.Error())
+		return failed("打开链接失败: " + err.Error())
+	}
+	if strings.HasPrefix(url, OfficialSite) {
+		return OpResult{OK: true, Message: "已在浏览器打开官方网站"}
 	}
 	return OpResult{OK: true, Message: "已在浏览器打开预览"}
 }
@@ -470,6 +486,14 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		writeJSON(w, s.Open(body.Path))
+	})
+	mux.HandleFunc("POST /api/openurl", func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ URL string `json:"url"` }
+		if err := decode(r, &body); err != nil {
+			writeJSON(w, failed("请求格式错误: "+err.Error()))
+			return
+		}
+		writeJSON(w, s.OpenURL(body.URL))
 	})
 	mux.HandleFunc("POST /api/site/detail", func(w http.ResponseWriter, r *http.Request) {
 		var body struct{ Path string `json:"path"` }

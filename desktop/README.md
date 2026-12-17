@@ -72,6 +72,7 @@ chrome --headless=new --hide-scrollbars --force-device-scale-factor=1 \
 - **配置文件全文编辑**：在编辑器里直接改 `xfm.config.*` 并保存
 - **站点信息 / 打开目录**：`xfm info` 与系统文件管理器
 - **设置**：工作目录、CLI 路径；保存在用户配置目录（`UserConfigDir/xfm-desktop/settings.json`）
+- **官方网站**：标题栏刷新按钮旁的地球图标，点击用系统浏览器打开 https://xfm.loc.cc
 
 ## 目录结构
 
@@ -115,7 +116,7 @@ desktop/
 | `StartDev(path, port)` | 启动预览，返回 URL |
 | `StopDev(path)` | 停止预览 |
 | `OpenFolder(path)` | 打开项目目录 |
-| `OpenURL(url)` | 用系统浏览器打开本地预览 |
+| `OpenURL(url)` | 用系统浏览器打开本地预览或官方网站（白名单见 `app.AllowedURL`） |
 | `WindowMinimise()` / `WindowToggleMaximise()` / `Quit()` | 自绘标题栏窗口按钮（runtime 回退） |
 
 业务层在 `internal/app/server.go` 同时暴露等价的 HTTP API（`/api/state`、`/api/build`、`/api/site/*`、`/api/content/*` 等），便于在普通浏览器里调试界面。读写一律经 `siteFile` 做路径校验：内容文件必须在 `content/`（或配置的 `contentDir`）下，且只能是 `.md`，配置文件只允许站点根部的已知文件名。

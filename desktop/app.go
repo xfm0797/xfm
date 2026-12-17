@@ -126,11 +126,14 @@ func (a *App) Quit() {
 	runtime.Quit(a.ctx)
 }
 
-// OpenURL opens a local preview in the system browser.
+// OpenURL opens a local preview or the official site in the system browser.
 func (a *App) OpenURL(url string) app.OpResult {
-	if !strings.HasPrefix(url, "http://127.0.0.1:") && !strings.HasPrefix(url, "http://localhost:") {
-		return app.OpResult{Error: "只允许打开本地预览地址"}
+	if !app.AllowedURL(url) {
+		return app.OpResult{Error: "只允许打开本地预览地址或官方网站"}
 	}
 	runtime.BrowserOpenURL(a.ctx, url)
+	if strings.HasPrefix(url, app.OfficialSite) {
+		return app.OpResult{OK: true, Message: "已在浏览器打开官方网站"}
+	}
 	return app.OpResult{OK: true, Message: "已在浏览器打开预览"}
 }

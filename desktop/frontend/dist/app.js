@@ -7,6 +7,7 @@
   var editorState = null;
   var pendingPrompt = null;
 
+  var OFFICIAL_SITE = 'https://xfm.loc.cc';
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
@@ -57,7 +58,6 @@
       }
     }
     // HTTP fallback for browser debugging.
-    if (path === '/api/openurl') return { ok: true };
     var options = body === undefined
       ? { method: 'GET' }
       : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
@@ -451,6 +451,11 @@
 
   function bind() {
     $('refreshBtn').onclick = function () { load(); toast('已刷新'); };
+    $('websiteBtn').onclick = async function () {
+      var result = await api('/api/openurl', { url: OFFICIAL_SITE });
+      if (result && result.error) toast(result.error, true);
+      else if (result && result.message) toast(result.message);
+    };
     $('closeLog').onclick = function () { $('logDrawer').hidden = true; };
     $('settingsBtn').onclick = function () {
       $('workspaceInput').value = (state && state.settings.workspace) || '';
