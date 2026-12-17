@@ -75,6 +75,7 @@ type StateResponse struct {
 	Version  string    `json:"version"`
 	Launcher string    `json:"launcher"`
 	Devs     []DevInfo `json:"devs"`
+	Env      EnvInfo   `json:"env"`
 	Error    string    `json:"error"`
 }
 
@@ -89,6 +90,9 @@ type Server struct {
 	initErr      string
 	devs         map[string]*devProc
 	settingsPath string
+
+	envMu sync.Mutex
+	env   EnvInfo
 }
 
 // NewServer loads persisted settings and resolves the CLI.
@@ -105,6 +109,7 @@ func NewServer() *Server {
 		}
 	}
 	s.reconfigure()
+	s.Bootstrap()
 	return s
 }
 
@@ -145,6 +150,7 @@ func (s *Server) GetState() StateResponse {
 		Sites:    sites,
 		Version:  s.version,
 		Launcher: s.launcher,
+		Env:      s.envSnapshot(),
 		Error:    s.initErr,
 		Devs:     []DevInfo{},
 	}
@@ -433,7 +439,9 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, s.Build(body.Path, body.Flags))
 	})
 	mux.HandleFunc("POST /api/clean", func(w http.ResponseWriter, r *http.Request) {
-		var body struct{ Path string `json:"path"` }
+		var body struct {
+			Path string `json:"path"`
+		}
 		if err := decode(r, &body); err != nil {
 			writeJSON(w, failed("请求格式错误: "+err.Error()))
 			return
@@ -441,7 +449,9 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, s.Clean(body.Path))
 	})
 	mux.HandleFunc("POST /api/info", func(w http.ResponseWriter, r *http.Request) {
-		var body struct{ Path string `json:"path"` }
+		var body struct {
+			Path string `json:"path"`
+		}
 		if err := decode(r, &body); err != nil {
 			writeJSON(w, failed("请求格式错误: "+err.Error()))
 			return
@@ -472,7 +482,9 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, s.StartDev(body.Path, body.Port))
 	})
 	mux.HandleFunc("POST /api/stop", func(w http.ResponseWriter, r *http.Request) {
-		var body struct{ Path string `json:"path"` }
+		var body struct {
+			Path string `json:"path"`
+		}
 		if err := decode(r, &body); err != nil {
 			writeJSON(w, failed("请求格式错误: "+err.Error()))
 			return
@@ -480,7 +492,9 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, s.StopDev(body.Path))
 	})
 	mux.HandleFunc("POST /api/open", func(w http.ResponseWriter, r *http.Request) {
-		var body struct{ Path string `json:"path"` }
+		var body struct {
+			Path string `json:"path"`
+		}
 		if err := decode(r, &body); err != nil {
 			writeJSON(w, failed("请求格式错误: "+err.Error()))
 			return
@@ -488,7 +502,9 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, s.Open(body.Path))
 	})
 	mux.HandleFunc("POST /api/openurl", func(w http.ResponseWriter, r *http.Request) {
-		var body struct{ URL string `json:"url"` }
+		var body struct {
+			URL string `json:"url"`
+		}
 		if err := decode(r, &body); err != nil {
 			writeJSON(w, failed("请求格式错误: "+err.Error()))
 			return
@@ -496,7 +512,9 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, s.OpenURL(body.URL))
 	})
 	mux.HandleFunc("POST /api/site/detail", func(w http.ResponseWriter, r *http.Request) {
-		var body struct{ Path string `json:"path"` }
+		var body struct {
+			Path string `json:"path"`
+		}
 		if err := decode(r, &body); err != nil {
 			writeJSON(w, SiteDetail{Error: "请求格式错误: " + err.Error()})
 			return
@@ -572,6 +590,44 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		writeJSON(w, s.WriteContent(body.Path, body.Rel, body.Content))
+	})
+	mux.HandleFunc("POST /api/content/delete", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Path string `json:"path"`
+			Rel  string `json:"rel"`
+		}
+		if err := decode(r, &body); err != nil {
+			writeJSON(w, failed("请求格式错误: "+err.Error()))
+			return
+		}
+		writeJSON(w, s.DeleteContent(body.Path, body.Rel))
+	})
+	mux.HandleFunc("POST /api/site/deploy", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Path   string         `json:"path"`
+			Deploy DeploySettings `json:"deploy"`
+		}
+		if err := decode(r, &body); err != nil {
+			writeJSON(w, failed("请求格式错误: "+err.Error()))
+			return
+		}
+		raw, _ := json.Marshal(body.Deploy)
+		writeJSON(w, s.SaveDeploySettings(body.Path, string(raw)))
+	})
+	mux.HandleFunc("POST /api/deploy", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Path    string        `json:"path"`
+			Options DeployOptions `json:"options"`
+		}
+		if err := decode(r, &body); err != nil {
+			writeJSON(w, failed("请求格式错误: "+err.Error()))
+			return
+		}
+		raw, _ := json.Marshal(body.Options)
+		writeJSON(w, s.DeploySite(body.Path, string(raw)))
+	})
+	mux.HandleFunc("POST /api/env/repair", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, s.RepairEnv())
 	})
 	mux.Handle("/", ui.Handler())
 	return mux

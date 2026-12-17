@@ -113,6 +113,26 @@ func (a *App) WriteContent(path, rel, content string) app.OpResult {
 	return a.srv.WriteContent(path, rel, content)
 }
 
+// DeleteContent removes a post or page from the site's content directory.
+func (a *App) DeleteContent(path, rel string) app.OpResult {
+	return a.srv.DeleteContent(path, rel)
+}
+
+// SaveDeploySettings writes the deploy block of the site config.
+func (a *App) SaveDeploySettings(path, settingsJSON string) app.OpResult {
+	return a.srv.SaveDeploySettings(path, settingsJSON)
+}
+
+// DeploySite runs `xfm deploy` with the deploy settings saved for the site.
+func (a *App) DeploySite(path, optionsJSON string) app.OpResult {
+	return a.srv.DeploySite(path, optionsJSON)
+}
+
+// RepairEnv re-runs the startup Node.js / xfmpress toolchain check.
+func (a *App) RepairEnv() app.OpResult {
+	return a.srv.RepairEnv()
+}
+
 // WindowMinimise / WindowToggleMaximise / Quit back the frameless title bar.
 func (a *App) WindowMinimise() {
 	runtime.WindowMinimise(a.ctx)

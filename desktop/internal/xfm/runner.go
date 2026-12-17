@@ -109,6 +109,15 @@ func (rt *Runtime) New(ctx context.Context, dir, layout, title string) Result {
 	return rt.Run(ctx, dir, args...)
 }
 
+// Deploy builds and publishes a site: `xfm deploy [flags...] [dir]`.
+func (rt *Runtime) Deploy(ctx context.Context, dir string, flags ...string) Result {
+	args := append([]string{"deploy"}, flags...)
+	if dir != "" {
+		args = append(args, dir)
+	}
+	return rt.Run(ctx, "", args...)
+}
+
 // StartDev launches a long-running dev server. The caller owns the process.
 func (rt *Runtime) StartDev(ctx context.Context, dir string, port string) (*exec.Cmd, error) {
 	args := []string{"dev"}

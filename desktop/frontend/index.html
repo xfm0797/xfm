@@ -41,7 +41,19 @@
         <h1>我的站点</h1>
         <p id="workspaceLabel">工作区：—</p>
       </div>
-      <button class="primary-btn" id="createBtn">＋ 新建站点</button>
+      <div class="hero-actions">
+        <button class="primary-btn" id="createBtn">＋ 新建站点</button>
+        <button class="ghost-btn deploy-btn" id="quickDeployBtn" title="按站点管理里保存的部署配置，一键构建并发布站点">一键部署</button>
+      </div>
+    </section>
+
+    <section class="env-banner" id="envBanner" hidden>
+      <span class="env-dot"></span>
+      <div class="env-text">
+        <strong id="envTitle">运行环境</strong>
+        <span id="envDetail"></span>
+      </div>
+      <button class="ghost-btn small" id="envAction" hidden>重新检测</button>
     </section>
 
     <section class="stats" id="stats"></section>
@@ -73,6 +85,7 @@
         <input id="cliInput" placeholder="例如 E:/projects/xfm/bin/xfm.js" autocomplete="off">
       </label>
       <p class="dialog-note" id="launcherNote"></p>
+      <p class="dialog-note">启动软件时会自动检测 Node.js 与 xfmpress，未安装时自动执行全局安装。</p>
       <div class="dialog-actions">
         <button value="cancel" class="ghost-btn">取消</button>
         <button value="save" class="primary-btn" id="saveSettings">保存</button>
@@ -110,6 +123,7 @@
       <button class="tab active" data-tab="packages">主题 / 插件</button>
       <button class="tab" data-tab="settings">站点设置</button>
       <button class="tab" data-tab="content">内容编辑</button>
+      <button class="tab" data-tab="deploy">部署设置</button>
     </div>
 
     <section class="tab-panel" data-panel="packages">
@@ -143,7 +157,55 @@
       <div class="file-list" id="fileList"></div>
     </section>
 
+    <section class="tab-panel" data-panel="deploy" hidden>
+      <div class="deploy-form">
+        <label class="setting-row">部署方式
+          <select id="deployType">
+            <option value="">未配置（关闭部署）</option>
+            <option value="git">git · 推送到远程分支（GitHub Pages 等）</option>
+            <option value="local">local · 同步到本地目录</option>
+          </select>
+        </label>
+        <div id="deployGitFields" class="deploy-fields">
+          <label class="setting-row">仓库地址 repo
+            <input id="deployRepo" placeholder="git@github.com:user/repo.git 或 https://..." autocomplete="off">
+          </label>
+          <label class="setting-row">部署分支 branch
+            <input id="deployBranch" placeholder="留空默认 gh-pages" autocomplete="off">
+          </label>
+          <label class="setting-row">提交信息 message（可选）
+            <input id="deployMessage" placeholder="留空默认 xfm deploy + 当前时间" autocomplete="off">
+          </label>
+        </div>
+        <div id="deployLocalFields" class="deploy-fields" hidden>
+          <label class="setting-row">目标目录 dest
+            <input id="deployDest" placeholder="例如 ../deploy 或 /var/www/site" autocomplete="off">
+          </label>
+          <label class="check deploy-check"><input type="checkbox" id="deployKeep"> 保留目标目录里的多余文件（keep）</label>
+        </div>
+      </div>
+      <p class="hint" id="deployHint"></p>
+      <div class="panel-actions">
+        <button class="primary-btn" id="saveDeploy">保存部署设置</button>
+        <button class="ghost-btn" id="deployNowBtn">保存并立即部署</button>
+      </div>
+    </section>
+
     <div class="manage-log" hidden id="manageLogWrap"><pre id="manageLog"></pre></div>
+  </dialog>
+
+  <dialog id="deployDialog">
+    <form method="dialog" id="deployForm">
+      <h2>一键部署</h2>
+      <label>选择站点<select id="deploySite"></select></label>
+      <p class="dialog-note" id="deployTargetNote">—</p>
+      <label class="check dialog-check"><input type="checkbox" id="deployDryRun"> 试运行（--dry-run）：只打印计划，不推送、不改动</label>
+      <label class="check dialog-check"><input type="checkbox" id="deployForce"> 强制推送（--force）：部署分支为 main / master / trunk 时必须勾选</label>
+      <div class="dialog-actions">
+        <button value="cancel" class="ghost-btn">取消</button>
+        <button value="ok" class="primary-btn" id="deployConfirm">开始部署</button>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="editorDialog" class="editor-dialog">

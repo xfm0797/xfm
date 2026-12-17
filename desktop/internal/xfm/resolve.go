@@ -67,8 +67,16 @@ func Resolve(hint string, roots ...string) (Launcher, error) {
 		return Launcher{Exe: path, Origin: "PATH"}, nil
 	}
 
-	if global := npmGlobalRoot(); global != "" {
-		cli := filepath.Join(global, "xfmpress", "bin", "xfm.js")
+	// npm root -g may be unavailable (stale PATH, npm not on PATH); also probe
+	// the node_modules directory next to the node binary, where a fresh
+	// `npm i -g xfmpress` lands.
+	seen := map[string]bool{}
+	for _, dir := range []string{npmGlobalRoot(), globalNodeModules()} {
+		if dir == "" || seen[dir] {
+			continue
+		}
+		seen[dir] = true
+		cli := filepath.Join(dir, "xfmpress", "bin", "xfm.js")
 		tried = append(tried, cli)
 		if launcher, ok := launcherFor(cli); ok {
 			return launcher, nil
@@ -81,6 +89,20 @@ func Resolve(hint string, roots ...string) (Launcher, error) {
 	)
 }
 
+// globalNodeModules guesses npm's global directory from the node binary path
+// alone, without spawning npm or needing it on PATH.
+func globalNodeModules() string {
+	node, err := FindNode()
+	if err != nil || node == "" {
+		return ""
+	}
+	dir := filepath.Dir(node)
+	if runtime.GOOS == "windows" {
+		return filepath.Join(dir, "node_modules")
+	}
+	return filepath.Clean(filepath.Join(dir, "..", "lib", "node_modules"))
+}
+
 func launcherFor(path string) (Launcher, bool) {
 	info, err := os.Stat(path)
 	if err != nil || info.IsDir() {
@@ -88,7 +110,7 @@ func launcherFor(path string) (Launcher, bool) {
 	}
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".js", ".mjs", ".cjs":
-		node, err := findNode()
+		node, err := FindNode()
 		if err != nil {
 			return Launcher{}, false
 		}
@@ -99,28 +121,17 @@ func launcherFor(path string) (Launcher, bool) {
 	return Launcher{}, false
 }
 
-func findNode() (string, error) {
-	if path, err := exec.LookPath("node"); err == nil {
-		return path, nil
-	}
-	if runtime.GOOS == "windows" {
-		home, _ := os.UserHomeDir()
-		for _, candidate := range []string{
-			`C:\Program Files\nodejs\node.exe`,
-			filepath.Join(home, "AppData", "Roaming", "nvm", "current", "node.exe"),
-		} {
-			if _, err := os.Stat(candidate); err == nil {
-				return candidate, nil
-			}
-		}
-	}
-	return "", fmt.Errorf("找不到 node，请先安装 Node.js 18+")
-}
+// findNode is kept for tests and callers inside this package.
+func findNode() (string, error) { return FindNode() }
 
 func npmGlobalRoot() string {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "npm", "root", "-g")
+	npm, err := FindNpm("")
+	if err != nil {
+		return ""
+	}
+	cmd := npm.Command(ctx, "root", "-g")
 	HideWindow(cmd)
 	out, err := cmd.Output()
 	if err != nil {

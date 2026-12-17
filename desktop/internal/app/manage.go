@@ -40,6 +40,7 @@ type SiteDetail struct {
 	Files       []ContentFile     `json:"files"`
 	Themes      []string          `json:"themes"`
 	Plugins     []string          `json:"plugins"`
+	Deploy      DeploySettings    `json:"deploy"`
 	Error       string            `json:"error"`
 }
 
@@ -107,6 +108,7 @@ func (s *Server) GetSiteDetail(path string) SiteDetail {
 	}
 	detail.Files = listContent(path, contentDirOf(detail.Config))
 	detail.Themes, detail.Plugins = installedPackages(path)
+	detail.Deploy = parseDeploy(detail.Config)
 	return detail
 }
 
@@ -332,6 +334,23 @@ func (s *Server) WriteContent(path, rel, content string) OpResult {
 		return failed("保存失败: " + err.Error())
 	}
 	return OpResult{OK: true, Message: "已保存 " + filepath.Base(full)}
+}
+
+// DeleteContent removes one Markdown file (post / page / draft) from content/.
+// The path goes through the same checks as Read/Write: it must be an existing
+// .md file inside the site's content directory, never outside it.
+func (s *Server) DeleteContent(path, rel string) OpResult {
+	full, err := contentTarget(path, rel)
+	if err != nil {
+		return failed(err.Error())
+	}
+	if info, err := os.Stat(full); err != nil || info.IsDir() {
+		return failed("文件不存在，请刷新内容列表")
+	}
+	if err := os.Remove(full); err != nil {
+		return failed("删除失败: " + err.Error())
+	}
+	return OpResult{OK: true, Message: "已删除 " + filepath.Base(full), File: filepath.ToSlash(rel)}
 }
 
 // contentTarget validates that rel points at an existing Markdown file inside content/.

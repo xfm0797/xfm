@@ -6,6 +6,10 @@
   var managePath = '';
   var editorState = null;
   var pendingPrompt = null;
+  var envPollTimer = null;
+  var lastEnvBusy = false;
+  var envWarnDismissed = false;
+  var deployTargetDetail = null;
 
   var OFFICIAL_SITE = 'https://xfm.loc.cc';
   var $ = function (id) { return document.getElementById(id); };
@@ -55,6 +59,10 @@
         case '/api/site/uninstall': return b.UninstallPackage(body.path, body.name);
         case '/api/content/read': return b.ReadContent(body.path, body.rel);
         case '/api/content/write': return b.WriteContent(body.path, body.rel, body.content);
+        case '/api/content/delete': return b.DeleteContent(body.path, body.rel);
+        case '/api/site/deploy': return b.SaveDeploySettings(body.path, JSON.stringify(body.deploy || {}));
+        case '/api/deploy': return b.DeploySite(body.path, JSON.stringify(body.options || {}));
+        case '/api/env/repair': return b.RepairEnv();
       }
     }
     // HTTP fallback for browser debugging.
@@ -158,12 +166,82 @@
     $('versionChip').title = state.launcher || state.error || '';
     renderStats();
     renderSites();
-    if (state.error) toast(state.error, true);
+    if (state.error && !(state.env && state.env.busy)) toast(state.error, true);
   }
 
   async function load() {
     state = await api('/api/state');
     render();
+    renderEnv();
+    if (state.env && state.env.busy) scheduleEnvPoll();
+  }
+
+  /* ---------------- runtime environment (node / xfmpress) ---------------- */
+
+  function scheduleEnvPoll() {
+    if (envPollTimer) return;
+    envPollTimer = setTimeout(async function () {
+      envPollTimer = null;
+      try {
+        state = await api('/api/state');
+        render();
+        renderEnv();
+        if (state.env && state.env.busy) scheduleEnvPoll();
+      } catch (e) {
+        scheduleEnvPoll();
+      }
+    }, 900);
+  }
+
+  function renderEnv() {
+    var env = (state && state.env) || {};
+    var banner = $('envBanner');
+    var wasBusy = lastEnvBusy;
+    if (env.busy) {
+      lastEnvBusy = true;
+      banner.hidden = false;
+      banner.className = 'env-banner busy';
+      $('envTitle').textContent = '正在准备运行环境';
+      $('envDetail').textContent = env.message || '正在检测 Node.js 与 xfmpress…';
+      $('envAction').hidden = true;
+      return;
+    }
+    lastEnvBusy = false;
+    if (env.error) {
+      banner.hidden = false;
+      banner.className = 'env-banner error';
+      $('envTitle').textContent = '运行环境未就绪';
+      $('envDetail').textContent = env.error;
+      $('envAction').hidden = false;
+      $('envAction').textContent = '重新检测';
+      if (wasBusy) toast(env.error, true);
+      return;
+    }
+    if (env.warning && !envWarnDismissed) {
+      banner.hidden = false;
+      banner.className = 'env-banner warn';
+      $('envTitle').textContent = '环境提示';
+      $('envDetail').textContent = env.warning;
+      $('envAction').hidden = false;
+      $('envAction').textContent = '知道了';
+      if (wasBusy) toast(env.warning, false);
+      return;
+    }
+    banner.hidden = true;
+    if (wasBusy && env.ready) toast('运行环境已就绪：xfmpress ' + (env.cliVersion || ''));
+  }
+
+  async function envAction() {
+    var env = (state && state.env) || {};
+    if (env.warning && !env.error) {
+      envWarnDismissed = true;
+      renderEnv();
+      return;
+    }
+    var res = await api('/api/env/repair');
+    if (res && res.error) toast(res.error, true);
+    await load();
+    scheduleEnvPoll();
   }
 
   function askPrompt(title, label, defaultValue, withSelect, callback) {
@@ -242,8 +320,59 @@
         '<div class="file-meta">' + esc(file.rel) + ' · ' + Math.max(1, Math.round(file.size / 1024)) + ' KB · ' +
         esc(String(file.modified || '').slice(0, 16).replace('T', ' ')) + '</div></div>' +
         '<div class="file-actions"><span class="badge">' + esc(badge) + '</span>' +
-        '<button class="mini-btn" data-action="file-edit" data-rel="' + esc(file.rel) + '">编辑</button></div></div>';
+        '<button class="mini-btn" data-action="file-edit" data-rel="' + esc(file.rel) + '">编辑</button>' +
+        '<button class="mini-btn danger" data-action="file-delete" data-rel="' + esc(file.rel) + '" data-title="' +
+        esc(file.title || file.name) + '">删除</button></div></div>';
     }).join('') : '<div class="muted-line">暂无 Markdown 内容，点「新建文章 / 页面」开始写。</div>';
+  }
+
+  function deploySummary(d) {
+    if (!d) return '未配置';
+    if (d.type === 'git') return 'git → ' + (d.repo || '') + '#' + (d.branch || 'gh-pages');
+    if (d.type === 'local') return 'local → ' + (d.dest || '') + (d.keep ? '（保留多余文件）' : '');
+    return '未配置';
+  }
+
+  function toggleDeployFields() {
+    var type = $('deployType').value;
+    $('deployGitFields').hidden = type !== 'git';
+    $('deployLocalFields').hidden = type !== 'local';
+  }
+
+  function renderDeploy() {
+    var d = (detail && detail.deploy) || {};
+    $('deployType').value = (d.type === 'git' || d.type === 'local') ? d.type : '';
+    $('deployRepo').value = d.repo || '';
+    $('deployBranch').value = d.branch || '';
+    $('deployMessage').value = d.message || '';
+    $('deployDest').value = d.dest || '';
+    $('deployKeep').checked = !!d.keep;
+    toggleDeployFields();
+    var configured = d.type === 'git' || d.type === 'local';
+    $('deployHint').textContent = configured
+      ? '当前部署目标：' + deploySummary(d) + '。部署前会自动执行一次构建；分支为 main / master / trunk 时需在「一键部署」里勾选强制推送。配置会写回站点配置文件的 deploy 字段。'
+      : '尚未配置部署。选择 git（推送到远程分支，如 GitHub Pages）或 local（同步到本地目录）后保存，站点卡片上方的「一键部署」就会读取这里的配置。';
+    $('deployNowBtn').disabled = !configured;
+  }
+
+  function collectDeploy() {
+    var type = $('deployType').value;
+    if (type === 'git') {
+      return {
+        type: 'git',
+        repo: $('deployRepo').value.trim(),
+        branch: $('deployBranch').value.trim(),
+        message: $('deployMessage').value.trim()
+      };
+    }
+    if (type === 'local') {
+      return {
+        type: 'local',
+        dest: $('deployDest').value.trim(),
+        keep: $('deployKeep').checked
+      };
+    }
+    return { type: '' };
   }
 
   function renderDetail() {
@@ -253,6 +382,7 @@
     renderPackages();
     renderSettings();
     renderFiles();
+    renderDeploy();
     if (detail.error) manageLog(detail.error);
   }
 
@@ -298,7 +428,92 @@
       if (use.ok) { await refreshDetail(); await load(); }
     } else if (action === 'file-edit') {
       await openEditor('content', managePath, button.dataset.rel);
+    } else if (action === 'file-delete') {
+      var name = button.dataset.title || button.dataset.rel;
+      if (!window.confirm('确定删除「' + name + '」？\n文件会从磁盘移除，无法在应用内撤销。')) return;
+      var res = await api('/api/content/delete', { path: managePath, rel: button.dataset.rel });
+      manageLog((res.output || '') + (res.error ? '\n[错误] ' + res.error : ''));
+      toast(res.error ? res.error : (res.message || '已删除'), !!res.error);
+      if (res.ok) { await refreshDetail(); await load(); }
     }
+  }
+
+  async function saveDeploy(opts) {
+    opts = opts || {};
+    var deploy = collectDeploy();
+    if (deploy.type === 'git' && !deploy.repo) { toast('请填写仓库地址 repo', true); return false; }
+    if (deploy.type === 'local' && !deploy.dest) { toast('请填写目标目录 dest', true); return false; }
+    var res = await api('/api/site/deploy', { path: managePath, deploy: deploy });
+    if (res.error) {
+      manageLog((res.output || '') + '\n[错误] ' + res.error);
+      toast(res.error, true);
+      return false;
+    }
+    if (!opts.quiet) toast(res.message || '部署设置已保存');
+    await refreshDetail();
+    await load();
+    return true;
+  }
+
+  async function deployNow() {
+    if (!(await saveDeploy({ quiet: true }))) return;
+    toast('正在构建并部署…', false);
+    var res = await api('/api/deploy', { path: managePath, options: {} });
+    manageLog((res.output || '') + (res.error ? '\n[错误] ' + res.error : ''));
+    toast(res.error ? res.error : (res.message || '部署完成'), !!res.error);
+    await load();
+  }
+
+  /* ---------------- one-click deploy ---------------- */
+
+  async function refreshDeployTarget() {
+    var path = $('deploySite').value;
+    deployTargetDetail = null;
+    $('deployConfirm').disabled = true;
+    if (!path) { $('deployTargetNote').textContent = '—'; return; }
+    $('deployTargetNote').textContent = '正在读取部署配置…';
+    var d = await api('/api/site/detail', { path: path });
+    if (path !== $('deploySite').value) return;
+    deployTargetDetail = d;
+    var dep = (d && d.deploy) || {};
+    if (dep.type === 'git' || dep.type === 'local') {
+      $('deployTargetNote').textContent = '部署目标：' + deploySummary(dep) +
+        '。部署会先自动构建，再发布到该目标；配置来自「站点管理 → 部署设置」。';
+      $('deployConfirm').disabled = false;
+    } else {
+      $('deployTargetNote').textContent = '该站点还没有部署配置：打开「站点管理 → 部署设置」保存 git 或 local 目标后即可一键部署。';
+    }
+  }
+
+  async function openDeployDialog() {
+    var sites = (state && state.sites) || [];
+    if (!sites.length) { toast('还没有站点，先新建或放入一个 xfmpress 项目', true); return; }
+    $('deploySite').innerHTML = sites.map(function (site) {
+      return '<option value="' + esc(site.path) + '">' + esc(site.title || site.name) + ' · ' + esc(site.path) + '</option>';
+    }).join('');
+    $('deployDryRun').checked = false;
+    $('deployForce').checked = false;
+    await refreshDeployTarget();
+    $('deployDialog').showModal();
+  }
+
+  async function runDeploy(path, options) {
+    var btn = $('quickDeployBtn');
+    if (btn.disabled) return;
+    var label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '部署中…';
+    toast(options && options.dryRun ? '正在试运行部署…' : '正在构建并部署，完成后会显示结果…', false);
+    var result;
+    try {
+      result = await api('/api/deploy', { path: path, options: options || {} });
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+    if (!result) { toast('部署失败', true); return; }
+    report(result, result.message || '部署完成');
+    await load();
   }
 
   async function saveFields() {
@@ -470,9 +685,16 @@
         cliHint: $('cliInput').value.trim()
       });
       if (result.error) toast(result.error, true);
-      else toast(result.message || '设置已保存');
+      else {
+        toast(result.message || '设置已保存');
+        if (state && state.env && (state.env.error || !state.env.ready)) {
+          await api('/api/env/repair');
+        }
+      }
       await load();
+      if (state && state.env && state.env.busy) scheduleEnvPoll();
     });
+    $('envAction').onclick = envAction;
     $('promptDialog').addEventListener('close', async function () {
       if (this.returnValue !== 'ok' || !pendingPrompt) return;
       var callback = pendingPrompt;
@@ -488,6 +710,13 @@
         await load();
       });
     };
+    $('quickDeployBtn').onclick = openDeployDialog;
+    $('deploySite').addEventListener('change', refreshDeployTarget);
+    $('deployDialog').addEventListener('close', async function () {
+      if (this.returnValue !== 'ok') return;
+      var opts = { dryRun: $('deployDryRun').checked, force: $('deployForce').checked };
+      await runDeploy($('deploySite').value, opts);
+    });
 
     $('closeManage').onclick = function () { $('manageDialog').close(); };
     $('manageDialog').addEventListener('close', function () { managePath = ''; detail = null; });
@@ -495,6 +724,9 @@
     $('pkgName').addEventListener('keydown', function (event) {
       if (event.key === 'Enter') installPackage();
     });
+    $('saveDeploy').onclick = function () { saveDeploy(); };
+    $('deployType').addEventListener('change', toggleDeployFields);
+    $('deployNowBtn').onclick = deployNow;
     $('saveFields').onclick = saveFields;
     $('editConfig').onclick = function () { openEditor('config', managePath, ''); };
     $('newFromManage').onclick = function () { createContent(managePath); };
@@ -524,7 +756,7 @@
       var button = event.target.closest('[data-action]');
       if (!button) return;
       var action = button.dataset.action;
-      if (action === 'pkg-uninstall' || action === 'theme-use' || action === 'file-edit') {
+      if (action === 'pkg-uninstall' || action === 'theme-use' || action === 'file-edit' || action === 'file-delete') {
         manageAction(button);
         return;
       }
