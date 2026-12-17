@@ -78,6 +78,54 @@ func (a *App) OpenFolder(path string) app.OpResult {
 	return a.srv.Open(path)
 }
 
+// GetSiteDetail loads config, content files and installed packages for a site.
+func (a *App) GetSiteDetail(path string) app.SiteDetail {
+	return a.srv.GetSiteDetail(path)
+}
+
+// SaveSiteConfig writes the site's config file verbatim.
+func (a *App) SaveSiteConfig(path, content string) app.OpResult {
+	return a.srv.SaveSiteConfig(path, content)
+}
+
+// SaveSiteFields updates the common site settings without reformatting the config.
+func (a *App) SaveSiteFields(path, fieldsJSON string) app.OpResult {
+	return a.srv.SaveSiteFields(path, fieldsJSON)
+}
+
+// InstallPackage installs a theme/plugin npm package into a site.
+func (a *App) InstallPackage(path, kind, name string, dev bool) app.OpResult {
+	return a.srv.InstallPackage(path, kind, name, dev)
+}
+
+// UninstallPackage removes an installed theme/plugin from a site.
+func (a *App) UninstallPackage(path, name string) app.OpResult {
+	return a.srv.UninstallPackage(path, name)
+}
+
+// ReadContent loads a Markdown file into the editor.
+func (a *App) ReadContent(path, rel string) app.FileResult {
+	return a.srv.ReadContent(path, rel)
+}
+
+// WriteContent saves a Markdown file from the editor.
+func (a *App) WriteContent(path, rel, content string) app.OpResult {
+	return a.srv.WriteContent(path, rel, content)
+}
+
+// WindowMinimise / WindowToggleMaximise / Quit back the frameless title bar.
+func (a *App) WindowMinimise() {
+	runtime.WindowMinimise(a.ctx)
+}
+
+func (a *App) WindowToggleMaximise() {
+	runtime.WindowToggleMaximise(a.ctx)
+}
+
+func (a *App) Quit() {
+	runtime.Quit(a.ctx)
+}
+
 // OpenURL opens a local preview in the system browser.
 func (a *App) OpenURL(url string) app.OpResult {
 	if !strings.HasPrefix(url, "http://127.0.0.1:") && !strings.HasPrefix(url, "http://localhost:") {

@@ -2,6 +2,9 @@
   'use strict';
 
   var state = null;
+  var detail = null;
+  var managePath = '';
+  var editorState = null;
   var pendingPrompt = null;
 
   var $ = function (id) { return document.getElementById(id); };
@@ -44,6 +47,13 @@
         case '/api/stop': return b.StopDev(body.path);
         case '/api/open': return b.OpenFolder(body.path);
         case '/api/openurl': return b.OpenURL(body.url);
+        case '/api/site/detail': return b.GetSiteDetail(body.path);
+        case '/api/site/config': return b.SaveSiteConfig(body.path, body.content);
+        case '/api/site/fields': return b.SaveSiteFields(body.path, JSON.stringify(body.fields || {}));
+        case '/api/site/install': return b.InstallPackage(body.path, body.kind, body.name, !!body.dev);
+        case '/api/site/uninstall': return b.UninstallPackage(body.path, body.name);
+        case '/api/content/read': return b.ReadContent(body.path, body.rel);
+        case '/api/content/write': return b.WriteContent(body.path, body.rel, body.content);
       }
     }
     // HTTP fallback for browser debugging.
@@ -67,6 +77,12 @@
   function showLog(text, open) {
     $('logBody').textContent = text || '（无输出）';
     if (open !== false) $('logDrawer').hidden = false;
+  }
+
+  function manageLog(text) {
+    if (!text) { $('manageLogWrap').hidden = true; return; }
+    $('manageLog').textContent = text;
+    $('manageLogWrap').hidden = false;
   }
 
   window.addEventListener('error', function (event) {
@@ -113,6 +129,7 @@
         dev ? '<span class="tag live">预览运行中</span>' : ''
       ].join('');
       var actions = [
+        ['manage', '站点管理', ''],
         ['build', '构建', ''],
         [dev ? 'stop' : 'dev', dev ? '停止预览' : '预览', ''],
         ['new', '新建内容', ''],
@@ -165,9 +182,210 @@
     toast(isError ? (result.error || '操作失败') : (successMessage || result.message || '完成'), isError);
   }
 
+  /* ---------------- site management ---------------- */
+
+  var fieldLabels = {
+    title: '站点标题', description: '站点描述', author: '作者',
+    lang: '语言', url: '站点 URL', base: '部署子路径', theme: '当前主题'
+  };
+  var fieldOrder = ['title', 'description', 'author', 'lang', 'url', 'base', 'theme'];
+
+  function switchTab(tab) {
+    var buttons = $('manageTabs').querySelectorAll('.tab');
+    for (var i = 0; i < buttons.length; i++) buttons[i].classList.toggle('active', buttons[i].dataset.tab === tab);
+    var panels = document.querySelectorAll('.tab-panel');
+    for (var j = 0; j < panels.length; j++) panels[j].hidden = panels[j].dataset.panel !== tab;
+  }
+
+  function shortName(pkg) {
+    return pkg.replace(/^@[^/]+\//, '').replace(/^xfmpress-theme-/, '').replace(/^xfm-plugin-/, '');
+  }
+
+  function renderPackages() {
+    var themes = (detail && detail.themes) || [];
+    var plugins = (detail && detail.plugins) || [];
+    var current = ((detail && detail.fields && detail.fields.theme) || '').replace(/^themes\//, '');
+    $('themeCount').textContent = '(' + themes.length + ')';
+    $('pluginCount').textContent = '(' + plugins.length + ')';
+    $('themeList').innerHTML = themes.length ? themes.map(function (name) {
+      var active = shortName(name) === current;
+      return '<div class="pkg-item"><span class="pkg-name">' + esc(name) + '</span><div class="file-actions">' +
+        '<button class="mini-btn ' + (active ? 'primary' : '') + '" data-action="theme-use" data-name="' + esc(name) + '">' +
+        (active ? '使用中' : '启用') + '</button>' +
+        '<button class="mini-btn danger" data-action="pkg-uninstall" data-name="' + esc(name) + '">卸载</button>' +
+        '</div></div>';
+    }).join('') : '<div class="muted-line">尚未安装主题包</div>';
+    $('pluginList').innerHTML = plugins.length ? plugins.map(function (name) {
+      return '<div class="pkg-item"><span class="pkg-name">' + esc(name) + '</span>' +
+        '<button class="mini-btn danger" data-action="pkg-uninstall" data-name="' + esc(name) + '">卸载</button></div>';
+    }).join('') : '<div class="muted-line">尚未安装插件包</div>';
+  }
+
+  function renderSettings() {
+    var fields = (detail && detail.fields) || {};
+    $('settingsGrid').innerHTML = fieldOrder.map(function (key) {
+      return '<label class="setting-row">' + fieldLabels[key] +
+        '<input id="field-' + key + '" autocomplete="off" value="' + esc(fields[key] || '') + '" placeholder="' +
+        esc(key) + '"></label>';
+    }).join('');
+    var expressions = (detail && detail.expressions) || [];
+    $('exprHint').textContent = expressions.length
+      ? '以下字段含表达式，请用「编辑配置文件」修改：' + expressions.join('、')
+      : '';
+  }
+
+  function renderFiles() {
+    var files = (detail && detail.files) || [];
+    $('fileList').innerHTML = files.length ? files.map(function (file) {
+      var badge = file.draft ? '草稿' : (file.layout === 'page' ? '页面' : (file.layout || '文章'));
+      return '<div class="file-item"><div><div class="file-name">' + esc(file.title || file.name) + '</div>' +
+        '<div class="file-meta">' + esc(file.rel) + ' · ' + Math.max(1, Math.round(file.size / 1024)) + ' KB · ' +
+        esc(String(file.modified || '').slice(0, 16).replace('T', ' ')) + '</div></div>' +
+        '<div class="file-actions"><span class="badge">' + esc(badge) + '</span>' +
+        '<button class="mini-btn" data-action="file-edit" data-rel="' + esc(file.rel) + '">编辑</button></div></div>';
+    }).join('') : '<div class="muted-line">暂无 Markdown 内容，点「新建文章 / 页面」开始写。</div>';
+  }
+
+  function renderDetail() {
+    if (!detail) return;
+    $('manageTitle').textContent = '站点管理 · ' + (detail.path || '').split('/').pop();
+    $('managePath').textContent = detail.path + (detail.configFile ? ' · ' + detail.configFile : '');
+    renderPackages();
+    renderSettings();
+    renderFiles();
+    if (detail.error) manageLog(detail.error);
+  }
+
+  async function refreshDetail() {
+    if (!managePath) return;
+    detail = await api('/api/site/detail', { path: managePath });
+    renderDetail();
+  }
+
+  async function openManage(path) {
+    managePath = path;
+    detail = await api('/api/site/detail', { path: path });
+    renderDetail();
+    manageLog('');
+    switchTab('packages');
+    $('manageDialog').showModal();
+  }
+
+  async function installPackage() {
+    var name = $('pkgName').value.trim();
+    if (!name) { toast('请填写包名或短名', true); return; }
+    $('installBtn').disabled = true;
+    var res = await api('/api/site/install', {
+      path: managePath, kind: $('pkgKind').value, name: name, dev: $('pkgDev').checked
+    });
+    $('installBtn').disabled = false;
+    manageLog((res.output || '') + (res.error ? '\n[错误] ' + res.error : ''));
+    toast(res.error ? res.error : (res.message || '安装完成'), !!res.error);
+    if (res.ok) { $('pkgName').value = ''; await refreshDetail(); await load(); }
+  }
+
+  async function manageAction(button) {
+    var action = button.dataset.action;
+    if (action === 'pkg-uninstall') {
+      if (!window.confirm('确定卸载 ' + button.dataset.name + '？')) return;
+      var res = await api('/api/site/uninstall', { path: managePath, name: button.dataset.name });
+      manageLog((res.output || '') + (res.error ? '\n[错误] ' + res.error : ''));
+      toast(res.error ? res.error : (res.message || '已卸载'), !!res.error);
+      if (res.ok) { await refreshDetail(); await load(); }
+    } else if (action === 'theme-use') {
+      var use = await api('/api/site/fields', { path: managePath, fields: { theme: shortName(button.dataset.name) } });
+      toast(use.error ? use.error : (use.message || '主题已切换'), !!use.error);
+      if (use.ok) { await refreshDetail(); await load(); }
+    } else if (action === 'file-edit') {
+      await openEditor('content', managePath, button.dataset.rel);
+    }
+  }
+
+  async function saveFields() {
+    var fields = {};
+    var changed = 0;
+    fieldOrder.forEach(function (key) {
+      var value = $('field-' + key).value.trim();
+      if (value && value !== ((detail && detail.fields && detail.fields[key]) || '')) {
+        fields[key] = value;
+        changed++;
+      }
+    });
+    if (!changed) { toast('没有需要保存的改动'); return; }
+    var res = await api('/api/site/fields', { path: managePath, fields: fields });
+    toast(res.error ? res.error : (res.message || '设置已保存'), !!res.error);
+    if (res.ok) { await refreshDetail(); await load(); }
+  }
+
+  /* ---------------- editor ---------------- */
+
+  function setDirty(dirty) {
+    if (editorState) editorState.dirty = dirty;
+    $('editorStatus').textContent = dirty ? '● 未保存' : '已保存';
+    $('editorName').parentNode.classList.toggle('dirty', dirty);
+  }
+
+  async function openEditor(mode, path, rel) {
+    var text, name;
+    if (mode === 'config') {
+      if (!detail || !detail.configFile) { toast('找不到站点配置文件', true); return; }
+      text = detail.config;
+      name = detail.configFile;
+      rel = detail.configFile;
+    } else {
+      var file = await api('/api/content/read', { path: path, rel: rel });
+      if (file.error) { toast(file.error, true); return; }
+      text = file.content;
+      name = rel;
+    }
+    editorState = { mode: mode, path: path, rel: rel, original: text || '', dirty: false };
+    $('editorName').textContent = name;
+    $('editorArea').value = text || '';
+    setDirty(false);
+    $('editorDialog').showModal();
+    setTimeout(function () { $('editorArea').focus(); }, 30);
+  }
+
+  async function saveEditor() {
+    if (!editorState) return;
+    var text = $('editorArea').value;
+    var res = editorState.mode === 'config'
+      ? await api('/api/site/config', { path: editorState.path, content: text })
+      : await api('/api/content/write', { path: editorState.path, rel: editorState.rel, content: text });
+    if (res.error) { toast(res.error, true); manageLog(res.error); return; }
+    editorState.original = text;
+    setDirty(false);
+    toast(res.message || '已保存');
+    await refreshDetail();
+  }
+
+  function closeEditor(force) {
+    if (!force && editorState && editorState.dirty && !window.confirm('有未保存的修改，确定关闭？')) return;
+    $('editorDialog').close();
+  }
+
+  /* ---------------- content creation ---------------- */
+
+  async function createContent(path) {
+    askPrompt('新建内容', '标题', '', true, async function (value, layout) {
+      if (!value.trim()) return;
+      var res = await api('/api/new', { path: path, layout: layout, title: value.trim() });
+      report(res, '内容已创建');
+      if (res.ok) {
+        await load();
+        await refreshDetail();
+        if (res.file) await openEditor('content', path, res.file);
+        else toast('内容已创建，请在「内容编辑」里打开', false);
+      }
+    });
+  }
+
   async function perform(action, sitePath, url) {
     var result;
     switch (action) {
+      case 'manage':
+        await openManage(sitePath);
+        return;
       case 'build':
         result = await api('/api/build', { path: sitePath });
         report(result, '构建完成');
@@ -202,15 +420,33 @@
         }
         break;
       case 'new':
-        askPrompt('新建内容', '标题', '', true, async function (value, layout) {
-          if (!value.trim()) return;
-          var res = await api('/api/new', { path: sitePath, layout: layout, title: value.trim() });
-          report(res, '内容已创建');
-          await load();
-        });
+        await createContent(sitePath);
         return;
     }
     await load();
+  }
+
+  /* ---------------- frameless window controls ---------------- */
+
+  function setupWindowControls() {
+    if (document.body.classList.contains('frameless')) return;
+    var b = bindings();
+    // window.runtime is injected by Wails; the Go bindings are a fallback so the
+    // buttons show up even if the runtime script arrives after this file.
+    var rt = window.runtime || (b && {
+      WindowMinimise: function () { b.WindowMinimise(); },
+      WindowToggleMaximise: function () { b.WindowToggleMaximise(); },
+      Quit: function () { b.Quit(); }
+    });
+    if (!rt) return;
+    document.body.classList.add('frameless');
+    $('windowControls').hidden = false;
+    $('winMin').onclick = function () { rt.WindowMinimise(); };
+    $('winMax').onclick = function () { rt.WindowToggleMaximise(); };
+    $('winClose').onclick = function () { rt.Quit(); };
+    $('topbar').ondblclick = function (event) {
+      if (!event.target.closest('button, input, select')) rt.WindowToggleMaximise();
+    };
   }
 
   function bind() {
@@ -248,14 +484,52 @@
       });
     };
 
+    $('closeManage').onclick = function () { $('manageDialog').close(); };
+    $('manageDialog').addEventListener('close', function () { managePath = ''; detail = null; });
+    $('installBtn').onclick = installPackage;
+    $('pkgName').addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') installPackage();
+    });
+    $('saveFields').onclick = saveFields;
+    $('editConfig').onclick = function () { openEditor('config', managePath, ''); };
+    $('newFromManage').onclick = function () { createContent(managePath); };
+    $('reloadFiles').onclick = async function () { await refreshDetail(); toast('内容列表已刷新'); };
+    $('manageTabs').addEventListener('click', function (event) {
+      var tab = event.target.closest('[data-tab]');
+      if (tab) switchTab(tab.dataset.tab);
+    });
+
+    $('editorArea').addEventListener('input', function () {
+      if (editorState) setDirty($('editorArea').value !== editorState.original);
+    });
+    $('editorSave').onclick = saveEditor;
+    $('editorClose').onclick = function () { closeEditor(false); };
+    $('editorDialog').addEventListener('cancel', function (event) {
+      if (editorState && editorState.dirty && !window.confirm('有未保存的修改，确定关闭？')) event.preventDefault();
+    });
+    $('editorDialog').addEventListener('close', function () { editorState = null; });
+    document.addEventListener('keydown', function (event) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's' && $('editorDialog').open) {
+        event.preventDefault();
+        saveEditor();
+      }
+    });
+
     document.addEventListener('click', function (event) {
       var button = event.target.closest('[data-action]');
       if (!button) return;
-      if (button.dataset.action === 'clean' && !window.confirm('确定清理该站点的输出目录？')) return;
-      perform(button.dataset.action, button.dataset.path, button.dataset.url);
+      var action = button.dataset.action;
+      if (action === 'pkg-uninstall' || action === 'theme-use' || action === 'file-edit') {
+        manageAction(button);
+        return;
+      }
+      if (action === 'clean' && !window.confirm('确定清理该站点的输出目录？')) return;
+      perform(action, button.dataset.path, button.dataset.url);
     });
+
+    setupWindowControls();
   }
 
   bind();
-  waitForBindings().then(load);
+  waitForBindings().then(function () { setupWindowControls(); return load(); });
 })();

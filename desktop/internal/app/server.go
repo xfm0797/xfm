@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -33,9 +34,12 @@ type OpResult struct {
 	Output  string `json:"output,omitempty"`
 	Error   string `json:"error,omitempty"`
 	URL     string `json:"url,omitempty"`
+	File    string `json:"file,omitempty"`
 }
 
 func failed(message string) OpResult { return OpResult{Error: message} }
+
+var ansiRE = regexp.MustCompile(`\x1b\[[0-9;]*m`)
 
 type devProc struct {
 	Path    string
@@ -218,10 +222,24 @@ func (s *Server) Info(path string) OpResult {
 	})
 }
 
-// NewContent adds a post, page or draft to a site.
+var createdFileRE = regexp.MustCompile(`已创建\s+([^\s]+\.md)`)
+
+// NewContent adds a post, page or draft to a site and returns the created file
+// relative to the site root, so the UI can open it in the editor immediately.
 func (s *Server) NewContent(path, layout, title string) OpResult {
 	return s.withRuntime(func(rt *xfm.Runtime) OpResult {
-		return resultToResponse(rt.New(context.Background(), path, layout, title), "内容已创建")
+		result := resultToResponse(rt.New(context.Background(), path, layout, title), "内容已创建")
+		if !result.OK {
+			return result
+		}
+		clean := ansiRE.ReplaceAllString(result.Output, "")
+		if m := createdFileRE.FindStringSubmatch(clean); len(m) > 1 {
+			rel := filepath.ToSlash(m[1])
+			if _, err := os.Stat(filepath.Join(path, filepath.FromSlash(rel))); err == nil {
+				result.File = rel
+			}
+		}
+		return result
 	})
 }
 
@@ -452,6 +470,84 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		writeJSON(w, s.Open(body.Path))
+	})
+	mux.HandleFunc("POST /api/site/detail", func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ Path string `json:"path"` }
+		if err := decode(r, &body); err != nil {
+			writeJSON(w, SiteDetail{Error: "请求格式错误: " + err.Error()})
+			return
+		}
+		writeJSON(w, s.GetSiteDetail(body.Path))
+	})
+	mux.HandleFunc("POST /api/site/config", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Path    string `json:"path"`
+			Content string `json:"content"`
+		}
+		if err := decode(r, &body); err != nil {
+			writeJSON(w, failed("请求格式错误: "+err.Error()))
+			return
+		}
+		writeJSON(w, s.SaveSiteConfig(body.Path, body.Content))
+	})
+	mux.HandleFunc("POST /api/site/fields", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Path   string            `json:"path"`
+			Fields map[string]string `json:"fields"`
+		}
+		if err := decode(r, &body); err != nil {
+			writeJSON(w, failed("请求格式错误: "+err.Error()))
+			return
+		}
+		raw, _ := json.Marshal(body.Fields)
+		writeJSON(w, s.SaveSiteFields(body.Path, string(raw)))
+	})
+	mux.HandleFunc("POST /api/site/install", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Path string `json:"path"`
+			Kind string `json:"kind"`
+			Name string `json:"name"`
+			Dev  bool   `json:"dev"`
+		}
+		if err := decode(r, &body); err != nil {
+			writeJSON(w, failed("请求格式错误: "+err.Error()))
+			return
+		}
+		writeJSON(w, s.InstallPackage(body.Path, body.Kind, body.Name, body.Dev))
+	})
+	mux.HandleFunc("POST /api/site/uninstall", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Path string `json:"path"`
+			Name string `json:"name"`
+		}
+		if err := decode(r, &body); err != nil {
+			writeJSON(w, failed("请求格式错误: "+err.Error()))
+			return
+		}
+		writeJSON(w, s.UninstallPackage(body.Path, body.Name))
+	})
+	mux.HandleFunc("POST /api/content/read", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Path string `json:"path"`
+			Rel  string `json:"rel"`
+		}
+		if err := decode(r, &body); err != nil {
+			writeJSON(w, FileResult{Error: "请求格式错误: " + err.Error()})
+			return
+		}
+		writeJSON(w, s.ReadContent(body.Path, body.Rel))
+	})
+	mux.HandleFunc("POST /api/content/write", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Path    string `json:"path"`
+			Rel     string `json:"rel"`
+			Content string `json:"content"`
+		}
+		if err := decode(r, &body); err != nil {
+			writeJSON(w, failed("请求格式错误: "+err.Error()))
+			return
+		}
+		writeJSON(w, s.WriteContent(body.Path, body.Rel, body.Content))
 	})
 	mux.Handle("/", ui.Handler())
 	return mux

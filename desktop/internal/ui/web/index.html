@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <header class="topbar">
+  <header class="topbar" id="topbar">
     <div class="brand">
       <div class="brand-mark">xfm</div>
       <div>
@@ -19,6 +19,11 @@
       <span class="version-chip" id="versionChip">检测中…</span>
       <button class="icon-btn" id="settingsBtn" title="设置">⚙</button>
       <button class="icon-btn" id="refreshBtn" title="刷新">↻</button>
+      <div class="window-controls" id="windowControls" hidden>
+        <button class="win-btn" id="winMin" title="最小化">─</button>
+        <button class="win-btn" id="winMax" title="最大化 / 还原">□</button>
+        <button class="win-btn close" id="winClose" title="关闭">×</button>
+      </div>
     </div>
   </header>
 
@@ -83,6 +88,65 @@
         <button value="ok" class="primary-btn">确定</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="manageDialog" class="wide-dialog">
+    <div class="manage-head">
+      <div>
+        <h2 id="manageTitle">站点管理</h2>
+        <p id="managePath"></p>
+      </div>
+      <button class="icon-btn" id="closeManage" title="关闭">×</button>
+    </div>
+    <div class="tabs" id="manageTabs">
+      <button class="tab active" data-tab="packages">主题 / 插件</button>
+      <button class="tab" data-tab="settings">站点设置</button>
+      <button class="tab" data-tab="content">内容编辑</button>
+    </div>
+
+    <section class="tab-panel" data-panel="packages">
+      <div class="install-row">
+        <select id="pkgKind"><option value="theme">主题</option><option value="plugin">插件</option></select>
+        <input id="pkgName" placeholder="短名如 butterfly / rss，或完整包名" autocomplete="off">
+        <label class="check"><input type="checkbox" id="pkgDev" checked> 开发依赖</label>
+        <button class="primary-btn" id="installBtn">安装</button>
+      </div>
+      <p class="hint">主题包 xfmpress-theme-*、插件包 xfm-plugin-*；短名会自动补全。装好即被自动发现，主题优先于内置副本。</p>
+      <div class="pkg-lists">
+        <div><h3>已安装主题 <span id="themeCount"></span></h3><div id="themeList"></div></div>
+        <div><h3>已安装插件 <span id="pluginCount"></span></h3><div id="pluginList"></div></div>
+      </div>
+    </section>
+
+    <section class="tab-panel" data-panel="settings" hidden>
+      <div class="settings-grid" id="settingsGrid"></div>
+      <p class="hint" id="exprHint"></p>
+      <div class="panel-actions">
+        <button class="primary-btn" id="saveFields">保存设置</button>
+        <button class="ghost-btn" id="editConfig">编辑配置文件</button>
+      </div>
+    </section>
+
+    <section class="tab-panel" data-panel="content" hidden>
+      <div class="panel-actions">
+        <button class="primary-btn" id="newFromManage">＋ 新建文章 / 页面</button>
+        <button class="ghost-btn" id="reloadFiles">刷新列表</button>
+      </div>
+      <div class="file-list" id="fileList"></div>
+    </section>
+
+    <div class="manage-log" hidden id="manageLogWrap"><pre id="manageLog"></pre></div>
+  </dialog>
+
+  <dialog id="editorDialog" class="editor-dialog">
+    <div class="editor-head">
+      <div class="editor-name"><strong id="editorName"></strong><span id="editorStatus"></span></div>
+      <div class="editor-actions">
+        <button class="ghost-btn" id="editorClose">关闭</button>
+        <button class="primary-btn" id="editorSave">保存 (Ctrl+S)</button>
+      </div>
+    </div>
+    <textarea id="editorArea" spellcheck="false" wrap="off"></textarea>
   </dialog>
 
   <script src="/app.js"></script>

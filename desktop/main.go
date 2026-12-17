@@ -16,12 +16,15 @@ var assets embed.FS
 func main() {
 	application := NewApp()
 
+	// Frameless: the topbar is draggable and draws its own
+	// minimise / maximise / close buttons (see frontend/style.css).
 	err := wails.Run(&options.App{
 		Title:            "XFM Desktop",
 		Width:            1280,
 		Height:           860,
 		MinWidth:         960,
 		MinHeight:        640,
+		Frameless:        true,
 		AssetServer:      &assetserver.Options{Assets: assets},
 		BackgroundColour: &options.RGBA{R: 244, G: 248, B: 247, A: 1},
 		OnStartup:        application.startup,
