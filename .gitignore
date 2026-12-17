@@ -24,5 +24,10 @@ Thumbs.db
 .vscode/
 *.log
 
+# Go 桌面端
+.tools/
+desktop/xfm-desktop
+desktop/xfm-desktop.exe
+
 # 本地工具数据（AI 会话记忆等，不入库）
 .workbuddy/
