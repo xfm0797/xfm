@@ -56,7 +56,9 @@ module.exports = (site) => {
 
       const payload = {
         version: 1,
-        generated: new Date().toISOString(),
+        // 不能用 new Date()：每次构建 search.json 都会变，增量写出永远判定为已变更。
+        // 用内容最新更新时间（或 SOURCE_DATE_EPOCH 覆盖）保证产物可复现
+        generated: generatedAt(site),
         count: items.length,
         items,
       };
@@ -65,3 +67,15 @@ module.exports = (site) => {
     },
   };
 };
+
+/** 确定性时间戳：优先 SOURCE_DATE_EPOCH（秒），否则取全站内容最新更新/发布时间 */
+function generatedAt(site) {
+  const epoch = process.env.SOURCE_DATE_EPOCH;
+  if (epoch && Number.isFinite(Number(epoch))) return new Date(Number(epoch) * 1000).toISOString();
+  let latest = 0;
+  for (const d of site.documents || []) {
+    const t = Date.parse(d.updated || d.date || '');
+    if (Number.isFinite(t) && t > latest) latest = t;
+  }
+  return new Date(latest).toISOString();
+}

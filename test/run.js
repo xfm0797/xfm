@@ -144,6 +144,19 @@ async function testMarkdown() {
     assert(html.includes('<span class="hl-k">const</span>'), html);
   });
 
+  await test('围栏语言名不能逃逸 class 属性', () => {
+    // lang 来自 RE_FENCE 的补集，允许引号和尖括号：未转义时可直接闭合 class 注入属性
+    const html = renderMarkdown('```js" onmouseover="alert(1)\ncode\n```');
+    assert(html.includes('<pre class="language-js">'), html);
+    assert(!/<pre[^>]*onmouseover/.test(html), html);
+    // 语言名之后的剩余部分仍按围栏标题正常转义显示
+    assert(html.includes('&quot;'), html);
+
+    const html2 = renderMarkdown('```"><script>alert(1)</script>\ncode\n```');
+    assert(!html2.includes('<script'), html2);
+    assert(html2.includes('<pre class="language-scriptalert1script">'), html2);
+  });
+
   await test('表格与对齐', () => {
     const html = renderMarkdown('| a | b |\n|---|:-:|\n| 1 | 2 |');
     assert(html.includes('<table>'), html);
@@ -470,6 +483,34 @@ async function testTemplate() {
   await test('语法错误提示', () => {
     assert.throws(() => compile('{% endif %}', 't'), TemplateError);
     assert.throws(() => compile('{% for %}', 't'), TemplateError);
+  });
+
+  await test('模板表达式沙箱：宿主运行时与原型链不可访问', () => {
+    // 旧白名单放行 process/require/Function/globalThis，第三方主题构建期可读环境变量、执行任意代码
+    for (const src of [
+      '{{ process.env.PATH }}',
+      '{{ require("fs") }}',
+      '{{ Function("return 1")() }}',
+      '{{ typeof globalThis }}',
+      '{{ Buffer.from("a") }}',
+      '{{ global.process }}',
+    ]) {
+      assert.throws(() => compile(src, 'sandbox'), TemplateError, src);
+    }
+    for (const src of [
+      '{{ a.constructor }}',
+      '{{ a["constructor"] }}',
+      '{{ a.__proto__ }}',
+      '{{ a.prototype }}',
+      '{% if a.constructor %}x{% endif %}',
+      '{% for k in a?.constructor %}x{% endfor %}',
+      '{% set v = a.constructor %}',
+    ]) {
+      assert.throws(() => compile(src, 'sandbox2'), TemplateError, src);
+    }
+    // 纯数据内置仍可用
+    const t = compile('{{ encodeURIComponent("a b") }}|{{ Math.max(2, 3) }}|{{ JSON.stringify(site) | safe }}|{{ String(5) }}', 'sandbox3');
+    assert.strictEqual(t({ site: { a: 1 } }, {}), 'a%20b|3|{"a":1}|5');
   });
 
   await test('字符串字面量里的 and / or 不被改写', () => {
@@ -2146,6 +2187,56 @@ async function testConsistency() {
     }
   });
 
+    await test('dev 重建进行中再次触发不会丢更新', async () => {
+      const { DevServer } = require('../lib/engine/server');
+      const srvRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-dev-queue-'));
+      try {
+        fs.mkdirSync(path.join(srvRoot, 'content'), { recursive: true });
+        fs.writeFileSync(path.join(srvRoot, 'xfm.config.mjs'), `export default { site: { title: 'T' }, theme: 'default' };\n`);
+        const pageFile = path.join(srvRoot, 'content', 'x.md');
+        const writePage = (body) => fs.writeFileSync(pageFile, `---\ntitle: X\nlayout: page.html\n---\n\n${body}\n`);
+        writePage('旧内容');
+
+        const dev = new DevServer(srvRoot, { port: 0 });
+        await dev.start();
+        try {
+          // 关掉文件监听，避免防抖触发的自动重建干扰时序
+          for (const w of dev.watchers) { try { w.close(); } catch (e) { /* ignore */ } }
+          dev.watchers = [];
+
+          // 让第一轮重建在收集完成后卡住，此时再改文件并触发重建
+          const orig = dev.buildOnce.bind(dev);
+          let release;
+          const gate = new Promise((r) => { release = r; });
+          let collected;
+          const reached = new Promise((r) => { collected = r; });
+          dev.buildOnce = async () => {
+            const r = await orig();
+            dev.buildOnce = orig; // 只卡第一轮，补跑轮次直接走原逻辑
+            collected();
+            await gate;
+            return r;
+          };
+
+          const p1 = dev.rebuild();
+          await reached;
+          writePage('新内容');
+          // 重建进行中触发第二次：旧实现直接返回同一个 promise，这次变更被吞掉
+          const p2 = dev.rebuild();
+          release();
+          await p1;
+          await p2;
+          const page = dev.site.pages.find((p) => p.url === '/x/');
+          assert(page.html.includes('新内容'), '重建期间的新变更被丢弃');
+          assert(!page.html.includes('旧内容'), '页面仍是旧内容');
+        } finally {
+          await dev.close();
+        }
+      } finally {
+        fs.rmSync(srvRoot, { recursive: true, force: true });
+      }
+    });
+
   await test('dev 插件代码改动会热重载并重新渲染', async () => {
     const { DevServer } = require('../lib/engine/server');
     const srvRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-dev-plugin-'));
@@ -2243,6 +2334,42 @@ async function testExtras() {
       const post = fs.readFileSync(path.join(root, 'dist', 'posts', 'p1', 'index.html'), 'utf8');
       assert(post.includes('href="https://example.com/x1"'), '外链被改写了');
       assert(!post.includes('/blog/blog/'), '前缀被重复叠加');
+    });
+
+    await test('applyBase 覆盖 srcset / data-src / 内联 style url', () => {
+      const { applyBase } = require('../lib/engine/url');
+      const input =
+        '<img src="/a.png" srcset="/a-1x.png 1x, /a-2x.png 2x" data-src="/b.png" data-srcset="/s.png 2x, //cdn.x/s.png 1x" data-bg="/c.png">' +
+        '<div style="background:url(/d.png)"></div><div style="background:url(\'/e.png\')"></div>' +
+        '<img srcset="data:image/png;base64,AA,BB 1x, /f.png 2x">' +
+        '<a href="//cdn.example.com/x">x</a><a href="/blog/keep/">k</a>';
+      const out = applyBase(input, '/blog/');
+      assert(out.includes('src="/blog/a.png"'), out);
+      assert(out.includes('srcset="/blog/a-1x.png 1x, /blog/a-2x.png 2x"'), out);
+      assert(out.includes('data-src="/blog/b.png"'), out);
+      assert(out.includes('data-srcset="/blog/s.png 2x, //cdn.x/s.png 1x"'), out);
+      assert(out.includes('data-bg="/blog/c.png"'), out);
+      assert(out.includes('style="background:url(/blog/d.png)"'), out);
+      assert(out.includes("style=\"background:url('/blog/e.png')\""), out);
+      assert(out.includes('data:image/png;base64,AA,BB 1x, /blog/f.png 2x'), 'data URI 被破坏：' + out);
+      assert(out.includes('href="//cdn.example.com/x"'), '协议相对地址被改写');
+      assert(!out.includes('/blog/blog/'), '前缀被重复叠加');
+      assert.strictEqual(applyBase(out, '/blog/'), out, 'applyBase 不幂等');
+    });
+
+    await test('rss / search 产物确定性：重复构建不改写文件', async () => {
+      const { build } = require('../lib');
+      const feedPath = path.join(root, 'dist', 'feed.xml');
+      const searchPath = path.join(root, 'dist', 'search.json');
+      const feed1 = fs.readFileSync(feedPath, 'utf8');
+      const search1 = fs.readFileSync(searchPath, 'utf8');
+      assert(/<lastBuildDate>[^<]+<\/lastBuildDate>/.test(feed1), 'feed 缺少 lastBuildDate');
+      // 旧实现用 new Date()：等一秒再构建，秒级时间戳必然不同
+      await new Promise((r) => setTimeout(r, 1100));
+      const site = await build(root);
+      assert.strictEqual(fs.readFileSync(feedPath, 'utf8'), feed1, 'feed.xml 随构建时间变化');
+      assert.strictEqual(fs.readFileSync(searchPath, 'utf8'), search1, 'search.json 随构建时间变化');
+      assert.strictEqual(site.stats.written, 0, '内容未变却重写了 ' + site.stats.written + ' 个文件');
     });
 
     await test('sitemap / 搜索索引里的地址带 base', () => {
