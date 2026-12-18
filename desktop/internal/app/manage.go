@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/xfm0797/xfm/desktop/internal/xfm"
 )
 
 // ContentFile is an editable Markdown file inside a site's content directory.
@@ -32,16 +34,17 @@ type FileResult struct {
 
 // SiteDetail is everything the site management panel needs in one call.
 type SiteDetail struct {
-	Path        string            `json:"path"`
-	ConfigFile  string            `json:"configFile"`
-	Config      string            `json:"config"`
-	Fields      map[string]string `json:"fields"`
-	Expressions []string          `json:"expressions"`
-	Files       []ContentFile     `json:"files"`
-	Themes      []string          `json:"themes"`
-	Plugins     []string          `json:"plugins"`
-	Deploy      DeploySettings    `json:"deploy"`
-	Error       string            `json:"error"`
+	Path         string            `json:"path"`
+	ConfigFile   string            `json:"configFile"`
+	Config       string            `json:"config"`
+	ConfigSource string            `json:"configSource"` // "engine" / "text"
+	Fields       map[string]string `json:"fields"`
+	Expressions  []string          `json:"expressions"`
+	Files        []ContentFile     `json:"files"`
+	Themes       []string          `json:"themes"`
+	Plugins      []string          `json:"plugins"`
+	Deploy       DeploySettings    `json:"deploy"`
+	Error        string            `json:"error"`
 }
 
 // siteFile resolves rel below root and rejects traversal / absolute paths.
@@ -65,9 +68,14 @@ func siteFile(root, rel string) (string, error) {
 	return full, nil
 }
 
-// configFileOf returns the config file name used by the site.
+// configFileOf returns the config file name used by the site, in the same
+// order as the engine's CONFIG_FILES. package.json only counts when HasConfig
+// confirms its "xfm" field.
 func configFileOf(root string) string {
 	for _, name := range configFiles {
+		if name == "package.json" {
+			continue
+		}
 		if _, err := os.Stat(filepath.Join(root, name)); err == nil {
 			return name
 		}
@@ -78,17 +86,6 @@ func configFileOf(root string) string {
 	return ""
 }
 
-// contentDirOf reads config.contentDir if it is a plain string, else "content".
-func contentDirOf(src string) string {
-	if m := regexp.MustCompile(`(?m)^\s*contentDir\s*:\s*['"]([^'"]+)['"]`).FindStringSubmatch(src); len(m) > 1 {
-		dir := strings.Trim(filepath.ToSlash(m[1]), "/")
-		if dir != "" && dir != "." && !strings.Contains(dir, "..") {
-			return dir
-		}
-	}
-	return "content"
-}
-
 // GetSiteDetail collects config text, parsed fields, installed packages and content files.
 func (s *Server) GetSiteDetail(path string) SiteDetail {
 	detail := SiteDetail{Path: path, Fields: map[string]string{}, Files: []ContentFile{}, Themes: []string{}, Plugins: []string{}, Expressions: []string{}}
@@ -96,7 +93,12 @@ func (s *Server) GetSiteDetail(path string) SiteDetail {
 		detail.Error = "不是有效的 xfmpress 站点"
 		return detail
 	}
-	detail.ConfigFile = configFileOf(path)
+	snap := loadConfigSnapshot(path, s.configRuntime())
+	detail.ConfigFile = snap.ConfigFile
+	detail.ConfigSource = snap.Origin
+	detail.Fields = snap.Fields
+	detail.Expressions = snap.Expressions
+	detail.Deploy = snap.Deploy
 	if detail.ConfigFile != "" {
 		raw, err := os.ReadFile(filepath.Join(path, detail.ConfigFile))
 		if err != nil {
@@ -104,49 +106,24 @@ func (s *Server) GetSiteDetail(path string) SiteDetail {
 			return detail
 		}
 		detail.Config = string(raw)
-		detail.Fields, detail.Expressions = parseFields(detail.Config)
 	}
-	detail.Files = listContent(path, contentDirOf(detail.Config))
+	detail.Files = listContent(path, snap.ContentDir)
 	detail.Themes, detail.Plugins = installedPackages(path)
-	detail.Deploy = parseDeploy(detail.Config)
 	return detail
+}
+
+// configRuntime safely reads the current CLI runtime (may be nil in tests).
+func (s *Server) configRuntime() *xfm.Runtime {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.runtime
 }
 
 // editableFields are the plain-string config values the panel can edit safely.
 var editableFields = []string{"title", "description", "author", "lang", "url", "base", "theme"}
 
-// RE2 has no backreferences, so quote matching is done in the consuming code.
-var fieldRE = regexp.MustCompile(`(?m)(^|[^\w])([a-zA-Z][\w]*)\s*:\s*(?:'([^'\n]*)'|"([^"\n]*)")`)
-var fieldLooseRE = regexp.MustCompile(`(?m)(^|[^\w])([a-zA-Z][\w]*)\s*:\s*([^,\n\}\]]+)`)
-
-func parseFields(src string) (map[string]string, []string) {
-	fields := map[string]string{}
-	var expressions []string
-	seen := map[string]bool{}
-	for _, m := range fieldRE.FindAllStringSubmatch(src, -1) {
-		key := m[2]
-		if !contains(editableFields, key) || seen[key] {
-			continue
-		}
-		seen[key] = true
-		fields[key] = m[3] + m[4]
-	}
-	for _, m := range fieldLooseRE.FindAllStringSubmatch(src, -1) {
-		key := m[2]
-		value := strings.TrimSpace(m[3])
-		if !contains(editableFields, key) || seen[key] {
-			continue
-		}
-		if value == "" || strings.HasPrefix(value, "'") || strings.HasPrefix(value, "\"") {
-			continue
-		}
-		if strings.ContainsAny(value, "{}[]()") || strings.Contains(value, "process.") || strings.Contains(value, "||") {
-			expressions = append(expressions, key)
-		}
-	}
-	sort.Strings(expressions)
-	return fields, expressions
-}
+// parseFields / contentDirOf / replaceFields live in config.go / configscan.go:
+// they use a JS-aware lexer (and engine evaluation when Node is available).
 
 func contains(list []string, value string) bool {
 	for _, item := range list {
@@ -170,6 +147,7 @@ func (s *Server) SaveSiteConfig(path, content string) OpResult {
 	if err := os.WriteFile(full, []byte(content), 0o600); err != nil {
 		return failed("保存失败: " + err.Error())
 	}
+	clearConfigCache()
 	return OpResult{OK: true, Message: "配置已保存"}
 }
 
@@ -207,6 +185,7 @@ func (s *Server) SaveSiteFields(path, fieldsJSON string) OpResult {
 	if err := os.WriteFile(full, []byte(src), 0o600); err != nil {
 		return failed("保存失败: " + err.Error())
 	}
+	clearConfigCache()
 	message := "已保存 " + strings.Join(changed, "、")
 	if len(skipped) > 0 {
 		message += "；未找到 " + strings.Join(skipped, "、")
@@ -214,6 +193,8 @@ func (s *Server) SaveSiteFields(path, fieldsJSON string) OpResult {
 	return OpResult{OK: true, Message: message}
 }
 
+// replaceFields edits only quoted string literals located by the lexer, so a
+// same-named key in a comment, a string or a nested object is never touched.
 func replaceFields(src string, fields map[string]string) (string, []string, []string) {
 	var changed, skipped []string
 	keys := make([]string, 0, len(fields))
@@ -223,30 +204,27 @@ func replaceFields(src string, fields map[string]string) (string, []string, []st
 		}
 	}
 	sort.Strings(keys)
+	type edit struct {
+		start, end int
+		value      string
+	}
+	var edits []edit
+	entries := scanAssignments(src)
 	for _, key := range keys {
 		value := fields[key]
-		if strings.ContainsAny(value, "'\n\r") {
+		a, ok := findAssignment(entries, key, assignmentGroup(key))
+		if !ok || a.Quote == 0 || strings.ContainsAny(value, "'\n\r") ||
+			(a.Quote == '"' && strings.Contains(value, "\"")) {
 			skipped = append(skipped, key)
 			continue
 		}
-		re := regexp.MustCompile(`(?m)([^\w])(` + regexp.QuoteMeta(key) + `\s*:\s*)(['"])([^'"\n]*)(['"])`)
-		found := false
-		src = re.ReplaceAllStringFunc(src, func(match string) string {
-			if found {
-				return match
-			}
-			sub := re.FindStringSubmatch(match)
-			if sub[3] != sub[5] {
-				return match
-			}
-			found = true
-			return sub[1] + sub[2] + sub[3] + value + sub[5]
-		})
-		if found {
-			changed = append(changed, key)
-		} else {
-			skipped = append(skipped, key)
-		}
+		edits = append(edits, edit{start: a.ValueStart, end: a.ValueEnd, value: value})
+		changed = append(changed, key)
+	}
+	// Apply from the end so earlier byte offsets stay valid.
+	sort.Slice(edits, func(i, j int) bool { return edits[i].start > edits[j].start })
+	for _, e := range edits {
+		src = src[:e.start] + e.value + src[e.end:]
 	}
 	return src, changed, skipped
 }
@@ -260,49 +238,47 @@ var (
 func listContent(root, contentDir string) []ContentFile {
 	files := []ContentFile{}
 	base := filepath.Join(root, filepath.FromSlash(contentDir))
-	_ = filepath.WalkDir(base, func(full string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return nil
-		}
-		if !strings.EqualFold(filepath.Ext(full), ".md") {
-			return nil
-		}
-		rel, err := filepath.Rel(root, full)
-		if err != nil {
-			return nil
-		}
-		info, err := d.Info()
-		if err != nil {
-			return nil
-		}
-		file := ContentFile{
-			Rel:      filepath.ToSlash(rel),
-			Name:     d.Name(),
-			Title:    d.Name(),
-			Modified: info.ModTime(),
-			Size:     info.Size(),
-		}
-		if raw, err := os.ReadFile(full); err == nil {
-			text := string(raw)
-			if m := frontTitleRE.FindStringSubmatch(text); len(m) > 1 {
-				file.Title = strings.TrimSpace(m[1])
+	walkTree(base, walkLimits{MaxDepth: maxFileScanDepth, MaxNodes: maxScanNodes}, walkVisitor{
+		File: func(full string, d os.DirEntry, _ int) {
+			if !strings.EqualFold(filepath.Ext(full), ".md") {
+				return
 			}
-			if m := frontTypeRE.FindStringSubmatch(text); len(m) > 1 {
-				file.Layout = strings.TrimSpace(m[1])
+			rel, err := filepath.Rel(root, full)
+			if err != nil {
+				return
 			}
-			if m := frontDraftRE.FindStringSubmatch(text); len(m) > 1 {
-				file.Draft = m[1] == "true"
+			info, err := d.Info()
+			if err != nil {
+				return
 			}
-		}
-		if file.Layout == "" {
-			if strings.Contains(filepath.ToSlash(rel), "/posts/") {
-				file.Layout = "post"
-			} else {
-				file.Layout = "page"
+			file := ContentFile{
+				Rel:      filepath.ToSlash(rel),
+				Name:     d.Name(),
+				Title:    d.Name(),
+				Modified: info.ModTime(),
+				Size:     info.Size(),
 			}
-		}
-		files = append(files, file)
-		return nil
+			if raw, err := os.ReadFile(full); err == nil {
+				text := string(raw)
+				if m := frontTitleRE.FindStringSubmatch(text); len(m) > 1 {
+					file.Title = strings.TrimSpace(m[1])
+				}
+				if m := frontTypeRE.FindStringSubmatch(text); len(m) > 1 {
+					file.Layout = strings.TrimSpace(m[1])
+				}
+				if m := frontDraftRE.FindStringSubmatch(text); len(m) > 1 {
+					file.Draft = m[1] == "true"
+				}
+			}
+			if file.Layout == "" {
+				if strings.Contains(filepath.ToSlash(rel), "/posts/") {
+					file.Layout = "post"
+				} else {
+					file.Layout = "page"
+				}
+			}
+			files = append(files, file)
+		},
 	})
 	sort.Slice(files, func(i, j int) bool { return files[i].Modified.After(files[j].Modified) })
 	return files
@@ -310,7 +286,7 @@ func listContent(root, contentDir string) []ContentFile {
 
 // ReadContent loads one Markdown file for the editor.
 func (s *Server) ReadContent(path, rel string) FileResult {
-	full, err := contentTarget(path, rel)
+	full, err := s.contentTarget(path, rel)
 	if err != nil {
 		return FileResult{Error: err.Error()}
 	}
@@ -323,7 +299,7 @@ func (s *Server) ReadContent(path, rel string) FileResult {
 
 // WriteContent saves one Markdown file from the editor.
 func (s *Server) WriteContent(path, rel, content string) OpResult {
-	full, err := contentTarget(path, rel)
+	full, err := s.contentTarget(path, rel)
 	if err != nil {
 		return failed(err.Error())
 	}
@@ -340,7 +316,7 @@ func (s *Server) WriteContent(path, rel, content string) OpResult {
 // The path goes through the same checks as Read/Write: it must be an existing
 // .md file inside the site's content directory, never outside it.
 func (s *Server) DeleteContent(path, rel string) OpResult {
-	full, err := contentTarget(path, rel)
+	full, err := s.contentTarget(path, rel)
 	if err != nil {
 		return failed(err.Error())
 	}
@@ -354,7 +330,7 @@ func (s *Server) DeleteContent(path, rel string) OpResult {
 }
 
 // contentTarget validates that rel points at an existing Markdown file inside content/.
-func contentTarget(root, rel string) (string, error) {
+func (s *Server) contentTarget(root, rel string) (string, error) {
 	if !strings.HasSuffix(strings.ToLower(rel), ".md") {
 		return "", fmt.Errorf("只允许编辑 .md 文件")
 	}
@@ -362,7 +338,7 @@ func contentTarget(root, rel string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	dir := contentDirOf(readConfigText(root))
+	dir := loadConfigSnapshot(root, s.configRuntime()).ContentDir
 	prefix := filepath.Clean(filepath.Join(root, filepath.FromSlash(dir))) + string(filepath.Separator)
 	if !strings.HasPrefix(full, prefix) {
 		return "", fmt.Errorf("只能编辑 %s/ 目录下的内容", dir)

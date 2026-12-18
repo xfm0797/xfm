@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"regexp"
+	"sort"
 	"strings"
 	"time"
+
+	"github.com/xfm0797/xfm/desktop/internal/xfm"
 )
 
 // Site is the UI-facing summary of an xfmpress project.
@@ -21,11 +23,16 @@ type Site struct {
 	LastBuild string `json:"lastBuild"`
 }
 
-var configFiles = []string{"xfm.config.mjs", "xfm.config.js", "xfm.config.cjs", "xfm.config.json"}
+// Keep this list identical to lib/engine/config.js CONFIG_FILES, including the
+// legacy config.js: the desktop must recognize exactly the sites the CLI does.
+var configFiles = []string{"xfm.config.mjs", "xfm.config.js", "xfm.config.cjs", "xfm.config.json", "config.js", "package.json"}
 
 // HasConfig reports whether dir looks like an xfmpress site.
 func HasConfig(dir string) bool {
 	for _, name := range configFiles {
+		if name == "package.json" {
+			continue // handled below (needs the "xfm" field, not just the file)
+		}
 		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
 			return true
 		}
@@ -37,42 +44,60 @@ func HasConfig(dir string) bool {
 	if err != nil || json.Unmarshal(raw, &pkg) != nil {
 		return false
 	}
-	return len(pkg.XFM) > 0
+	return len(pkg.XFM) > 0 && string(pkg.XFM) != "null"
 }
 
-// Discover scans root itself and its immediate subdirectories for sites.
+// Discover scans root and its subdirectories (bounded) for sites.
 func Discover(root string) ([]Site, error) {
+	sites, _, err := DiscoverWithRuntime(root, nil)
+	return sites, err
+}
+
+// DiscoverWithRuntime is Discover with engine-backed config loading. When rt is
+// nil every config is read with the JS-aware text scanner instead.
+func DiscoverWithRuntime(root string, rt *xfm.Runtime) ([]Site, scanStats, error) {
 	sites := []Site{}
+	var stats scanStats
 	if root == "" {
-		return sites, nil
+		return sites, stats, nil
 	}
 	if info, err := os.Stat(root); err != nil || !info.IsDir() {
-		return sites, nil
+		return sites, stats, nil
 	}
-	if site, ok := Inspect(root); ok {
-		sites = append(sites, site)
+	if _, err := os.ReadDir(root); err != nil {
+		return sites, stats, err
 	}
-	entries, err := os.ReadDir(root)
-	if err != nil {
-		return sites, err
-	}
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		name := entry.Name()
-		if strings.HasPrefix(name, ".") || name == "node_modules" || name == "dist" {
-			continue
-		}
-		if site, ok := Inspect(filepath.Join(root, name)); ok {
-			sites = append(sites, site)
-		}
-	}
-	return sites, nil
+	seen := map[string]bool{}
+	stats = walkTree(root, walkLimits{MaxDepth: maxSiteScanDepth, MaxNodes: maxScanNodes}, walkVisitor{
+		Dir: func(dir string, _ int) bool {
+			key := strings.ToLower(filepath.Clean(dir))
+			if seen[key] {
+				return false
+			}
+			seen[key] = true
+			if !HasConfig(dir) {
+				return true
+			}
+			if site, ok := InspectWith(dir, loadConfigSnapshot(dir, rt)); ok {
+				sites = append(sites, site)
+			}
+			// A site owns its subtree (examples/, node_modules/, dist/ …):
+			// don't report nested demo sites as workspace projects.
+			return false
+		},
+	})
+	sort.Slice(sites, func(i, j int) bool { return sites[i].Path < sites[j].Path })
+	return sites, stats, nil
 }
 
-// Inspect builds a Site summary from a directory.
+// Inspect builds a Site summary from a directory using text-based config parsing.
 func Inspect(dir string) (Site, bool) {
+	return InspectWith(dir, loadConfigSnapshot(dir, nil))
+}
+
+// InspectWith reuses an already resolved config snapshot (Discover avoids
+// evaluating the same config twice).
+func InspectWith(dir string, snap configSnapshot) (Site, bool) {
 	if !HasConfig(dir) {
 		return Site{}, false
 	}
@@ -82,32 +107,14 @@ func Inspect(dir string) (Site, bool) {
 		Title: filepath.Base(dir),
 		Theme: "default",
 	}
-	for _, name := range configFiles {
-		full := filepath.Join(dir, name)
-		if raw, err := os.ReadFile(full); err == nil {
-			site.Config = name
-			site.Title, site.Theme = parseConfig(string(raw), site.Title, site.Theme)
-			break
-		}
+	site.Config = snap.ConfigFile
+	if title := snap.Fields["title"]; title != "" {
+		site.Title = title
 	}
-	if site.Config == "" {
-		if raw, err := os.ReadFile(filepath.Join(dir, "package.json")); err == nil {
-			site.Config = "package.json"
-			var pkg struct {
-				XFM map[string]any `json:"xfm"`
-			}
-			if json.Unmarshal(raw, &pkg) == nil {
-				if title, ok := pkg.XFM["title"].(string); ok && title != "" {
-					site.Title = title
-				}
-				if theme, ok := pkg.XFM["theme"].(string); ok && theme != "" {
-					site.Theme = theme
-				}
-			}
-		}
+	if theme := snap.Fields["theme"]; theme != "" {
+		site.Theme = theme
 	}
-
-	site.Posts = countMarkdown(filepath.Join(dir, "content"))
+	site.Posts = countMarkdown(filepath.Join(dir, filepath.FromSlash(snap.ContentDir)))
 	if info, err := os.Stat(filepath.Join(dir, "dist", "index.html")); err == nil {
 		site.HasDist = true
 		site.LastBuild = info.ModTime().Format(time.RFC3339)
@@ -115,32 +122,14 @@ func Inspect(dir string) (Site, bool) {
 	return site, true
 }
 
-var (
-	titleRE = regexp.MustCompile(`(?m)\btitle\s*:\s*['"]([^'"]+)['"]`)
-	themeRE = regexp.MustCompile(`(?m)\btheme\s*:\s*['"]([^'"]+)['"]`)
-)
-
-func parseConfig(src, fallbackTitle, fallbackTheme string) (string, string) {
-	title, theme := fallbackTitle, fallbackTheme
-	if m := titleRE.FindStringSubmatch(src); len(m) > 1 && m[1] != "" {
-		title = m[1]
-	}
-	if m := themeRE.FindStringSubmatch(src); len(m) > 1 && m[1] != "" {
-		theme = m[1]
-	}
-	return title, theme
-}
-
 func countMarkdown(root string) int {
 	count := 0
-	filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		if !d.IsDir() && strings.EqualFold(filepath.Ext(path), ".md") {
-			count++
-		}
-		return nil
+	walkTree(root, walkLimits{MaxDepth: maxFileScanDepth, MaxNodes: maxScanNodes}, walkVisitor{
+		File: func(full string, _ os.DirEntry, _ int) {
+			if strings.EqualFold(filepath.Ext(full), ".md") {
+				count++
+			}
+		},
 	})
 	return count
 }

@@ -76,6 +76,7 @@ type StateResponse struct {
 	Launcher string    `json:"launcher"`
 	Devs     []DevInfo `json:"devs"`
 	Env      EnvInfo   `json:"env"`
+	Scan     scanStats `json:"scan"`
 	Error    string    `json:"error"`
 }
 
@@ -142,24 +143,30 @@ func (s *Server) saveSettings() {
 
 // GetState returns the current snapshot.
 func (s *Server) GetState() StateResponse {
+	// Snapshot the small state under the lock, then scan outside it: config
+	// evaluation can spawn Node, which must not block other UI calls.
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	sites, err := Discover(s.settings.Workspace)
+	settings, version, launcher, initErr, rt := s.settings, s.version, s.launcher, s.initErr, s.runtime
+	s.mu.Unlock()
+	sites, scan, err := DiscoverWithRuntime(settings.Workspace, rt)
 	st := StateResponse{
-		Settings: s.settings,
+		Settings: settings,
 		Sites:    sites,
-		Version:  s.version,
-		Launcher: s.launcher,
+		Version:  version,
+		Launcher: launcher,
 		Env:      s.envSnapshot(),
-		Error:    s.initErr,
+		Scan:     scan,
+		Error:    initErr,
 		Devs:     []DevInfo{},
 	}
 	if err != nil && st.Error == "" {
 		st.Error = err.Error()
 	}
+	s.mu.Lock()
 	for _, dev := range s.devs {
 		st.Devs = append(st.Devs, dev.snapshot())
 	}
+	s.mu.Unlock()
 	return st
 }
 
@@ -249,14 +256,18 @@ func (s *Server) NewContent(path, layout, title string) OpResult {
 	})
 }
 
-// StartDev launches a preview server and returns its URL.
+// StartDev launches a preview server and returns its URL. It waits until the
+// server answers before handing the URL to the embedded preview frame, so the
+// iframe never shows a blank "connection refused" page on first launch.
 func (s *Server) StartDev(path, port string) OpResult {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.runtime == nil {
-		return failed(s.initErr)
+		errText := s.initErr
+		s.mu.Unlock()
+		return failed(errText)
 	}
 	if _, running := s.devs[path]; running {
+		s.mu.Unlock()
 		return failed("该站点的预览已在运行")
 	}
 	port = strings.TrimSpace(port)
@@ -267,6 +278,7 @@ func (s *Server) StartDev(path, port string) OpResult {
 	cmd, err := s.runtime.StartDev(ctx, path, port)
 	if err != nil {
 		cancel()
+		s.mu.Unlock()
 		return failed(err.Error())
 	}
 	dev := &devProc{Path: path, Port: port, URL: "http://127.0.0.1:" + port + "/", Started: time.Now(), cancel: cancel, cmd: cmd}
@@ -274,6 +286,7 @@ func (s *Server) StartDev(path, port string) OpResult {
 	cmd.Stderr = &dev.buf
 	if err := cmd.Start(); err != nil {
 		cancel()
+		s.mu.Unlock()
 		return failed("启动预览失败: " + err.Error())
 	}
 	s.devs[path] = dev
@@ -285,7 +298,37 @@ func (s *Server) StartDev(path, port string) OpResult {
 		}
 		s.mu.Unlock()
 	}()
-	return OpResult{OK: true, Message: "预览已启动", URL: dev.URL}
+	s.mu.Unlock()
+
+	message := "预览已启动"
+	if !waitForPreview(context.Background(), port) {
+		message = "预览已启动（服务仍在准备中，可稍后点刷新）"
+	}
+	return OpResult{OK: true, Message: message, URL: dev.URL}
+}
+
+// waitForPreview polls the dev server over loopback. A 503 ("building…") from
+// the xfm dev server also counts as ready: the port is live and the iframe can
+// be refreshed once the first build finishes.
+func waitForPreview(ctx context.Context, port string) bool {
+	client := &http.Client{Timeout: 900 * time.Millisecond}
+	url := "http://127.0.0.1:" + port + "/"
+	deadline := time.Now().Add(12 * time.Second)
+	for time.Now().Before(deadline) {
+		select {
+		case <-ctx.Done():
+			return false
+		default:
+		}
+		resp, err := client.Get(url)
+		if err == nil {
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+			_ = resp.Body.Close()
+			return true
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	return false
 }
 
 // StopDev stops the preview server for a site.

@@ -277,6 +277,7 @@ func (s *Server) SaveDeploySettings(path, settingsJSON string) OpResult {
 	if err := os.WriteFile(full, []byte(next), 0o600); err != nil {
 		return failed("保存失败: " + err.Error())
 	}
+	clearConfigCache()
 	if deploy.Type == "" {
 		return OpResult{OK: true, Message: "已关闭部署（移除了 deploy 配置）"}
 	}
@@ -336,7 +337,7 @@ func (s *Server) DeploySite(path, optionsJSON string) OpResult {
 	if !HasConfig(path) {
 		return failed("不是有效的 xfmpress 站点")
 	}
-	deploy := parseDeploy(readConfigText(path))
+	deploy := loadConfigSnapshot(path, s.configRuntime()).Deploy
 	if deploy.Type == "" {
 		return failed("该站点还没有配置部署目标，请先到「站点管理 → 部署设置」保存部署配置")
 	}
