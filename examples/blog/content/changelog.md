@@ -2,19 +2,20 @@
 title: 更新日志
 layout: page.html
 type: page
-description: xfmpress 从 0.1.0 到 0.4.26 的全部版本记录，最新的在最前面。
+description: xfmpress 从 0.1.0 到 0.4.27 的全部版本记录，最新的在最前面。
 ---
 
 xfmpress 用 [语义化版本](https://semver.org/lang/zh-CN/)：补丁位从 `x.y.0` 一路滚到 `x.y.99`，再进 `x.y+1.0`（`0.4.99` → `0.5.0`）。新功能也走补丁位，所以版本号涨得比较快。英文原文在仓库的 `CHANGELOG.md`，本页随每次发版同步。
 
 ::: tip 当前版本
-**0.4.26** · 2026-12-18 · 模板表达式沙箱加固、RSS / 搜索产物确定性、`applyBase` 覆盖补全、dev 重建不丢更新、围栏语言名转义。测试 210 项全绿。
+**0.4.27** · 2026-12-18 · `xfm doctor` 站点体检、主题能力清单 `theme.json` 与文案 i18n、模板 strict / lint、插件 API 版本化与 helpers、搜索索引分片、dev 增量解析。测试 227 项全绿。
 :::
 
 ## 版本一览
 
 | 版本 | 日期 | 类型 | 重点 |
 | --- | --- | --- | --- |
+| 0.4.27 | 2026-12-18 | 特性 | `xfm doctor` 体检；`theme.json` 能力清单；模板 strict / lint；插件 `apiVersion` + helpers；主题 i18n；搜索分片；dev 增量解析 |
 | 0.4.26 | 2026-12-18 | 安全 | 模板表达式沙箱加固；产物确定性；`applyBase` 补 `srcset` / 内联 `url()`；dev 重建不丢更新 |
 | 0.4.25 | 2026-12-17 | 特性 | 主题拆成 npm 包 `xfmpress-theme-*`，安装优先、内核回退 |
 | 0.4.24 | 2026-12-06 | 特性 | 内置 nav 导航主题（favicons / OG / 提交入口）、独立页面留言 |
@@ -47,6 +48,19 @@ xfmpress 用 [语义化版本](https://semver.org/lang/zh-CN/)：补丁位从 `x
 | 0.2.0 | 2026-11-04 | 特性 | Markdown 大补：引用式链接、脚注、Setext、缩进代码块 |
 | 0.1.1 | 2026-11-03 | 文档 | 文档中英成对；dev 端口统一 4173 |
 | 0.1.0 | 2026-11-02 | 首个版本 | 零依赖静态站点生成器 |
+
+## 0.4.27 · 2026-12-18
+
+以开发者体验为主：一条命令体检站点，主题能力与文案不再散落在模板里，插件有自己的 API 版本，大站搜索索引自动分片，dev 保存更快。
+
+- 新增 `xfm doctor`：只读体检 Node 版本、配置、输出目录、`base` / `url`、主题与能力清单、插件 API / peer 版本、内容、模板变量 lint、主题文案 i18n 与站内死链；`--json` 输出结构化结果，`--no-links` 跳过死链扫描，有 error 时退出码 1。
+- 主题能力清单 `theme.json`：声明 `capabilities`（listing / taxonomy / archives / toc / search / i18n…）与 `layouts`，引擎与 doctor 不再靠读模板源码猜；六套内置主题都已声明，旧主题没有清单时回退原有探测。
+- 模板 strict 模式与 lint：配置 `templates: { strict: true }` 后引用上下文没有的根变量直接抛 `TemplateError`（主线程与 worker 一致）；`lintTemplate` / `Theme#lint` 静态扫描未定义根变量，doctor 的 `lint` 检查只给警告。
+- 插件 API 版本化：插件声明 `apiVersion`（当前 `API_VERSION = 1`），不兼容会拒绝加载；`site.helpers` 增 `slugify` / `html`（标签模板自动转义）/ `localDay`，`imageUrl` 对 `site.base` 幂等，18 个官方插件统一声明并复用。
+- 主题文案 i18n：主题在 `i18n/<lang>.json` 放界面文案，模板用 `t('key', vars)` 取；按页面语言挑词典并带多级回退，`window.__XFM_I18N__` 供前端脚本使用。`default` / `docs` / `butterfly`（0.4.27）自带 `zh-CN` / `en` 词典，搜索面板与复制按钮文案统一从这里取。
+- 搜索索引分片：`xfm-plugin-search` 0.4.4 支持 `search.shardSize`（默认 200，`0` / `false` 关闭）；超过阈值时 `search.json` 变 `version: 2` 清单，正文拆到 `search-0.json`…，小站仍是单文件；搜索面板按需顺序拉取并显示进度。
+- dev 增量解析与变更队列：按内容哈希缓存 Markdown 解析结果，合并连续变更，300 篇站点保存单个文件约 30–40 ms。
+- `imageUrl` 幂等顺带修掉 `xfm-plugin-seo` 默认分享图在子路径部署下重复叠加 `base` 的问题。
 
 ## 0.4.26 · 2026-12-18
 

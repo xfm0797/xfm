@@ -9,6 +9,72 @@ to `0.5.0`; the cycle repeats (`0.5.1` … `0.5.99` → `0.6.0`).
 
 ## [Unreleased]
 
+## [0.4.27] - 2026-12-18
+
+### Added
+
+- **`xfm doctor` health check**: one read-only command that inspects the Node version, config,
+  output directory, `site.base` / `site.url` pairing, theme resolution and capability manifest,
+  plugin loading / API version / `peerDependencies`, content directory, template variable lint,
+  theme text dictionaries and internal dead links. `--json` prints structured results (for CI),
+  `--no-links` skips the render + link pass, and the exit code is 1 when any check is an error
+  (warnings do not fail). Nothing is written to `dist/` or `.xfm/`. `runDoctor` and `satisfies`
+  are exported from the programmatic API; the dead-link scanner shares the plugin's rules and
+  honours `deadlinks.ignore`.
+- **Theme capability manifest (`theme.json`)**: themes can declare `capabilities` (listing,
+  langListing, taxonomy, categories, archives, collections, toc, search, darkMode, i18n) and a
+  `layouts` map instead of the engine probing template sources. `Theme#capability(name)` and
+  `Theme#has(name)` expose the manifest; `_layoutUsesPosts()` prefers it, and themes without a
+  manifest keep the old probing behaviour. All six built-in themes ship `theme.json`.
+- **Template strict mode and undefined-variable lint**: `templates: { strict: true }` makes a
+  template throw `TemplateError` when it reads a root variable missing from the context (both on
+  the main thread and in the worker pool). `lintTemplate(source, name, { known })` and
+  `Theme#lint(known)` statically report undefined root variables without executing anything —
+  property accesses, object-literal keys, function parameters, `set` / `for` / `loop` bindings,
+  `{# comments #}` and `{% raw %}` blocks are ignored. `xfm doctor` runs the lint as a warning.
+- **Versioned plugin API and richer `site.helpers`**: plugins declare `apiVersion` (the core
+  exports `API_VERSION = 1`); incompatible or non-integer versions are rejected at load time with
+  a clear message, and every official plugin now declares `apiVersion: 1`. `site.helpers` gains
+  `slugify(text, fallback)`, `html` (a tagged template that escapes interpolated values, plus
+  `html.safe()` and `html.escape()`) and `localDay(date)`, so plugins stop copying their own
+  `esc` / slug helpers. The official packages reuse them.
+- **Theme text i18n**: a theme can ship `i18n/<lang>.json` dictionaries (nested JSON, flattened to
+  dotted keys) and read them with `t('key', vars)` in templates — `{n}`-style placeholders are
+  interpolated, prefix keys such as `t('ui')` return the whole flattened group, and a missing key
+  falls back through exact match → case/underscore normalization → primary language prefix
+  (`zh` → `zh-CN`) → `zh-CN` → `en`, finally returning the key itself. The current page language
+  selects the dictionary (main thread and worker alike). `default`, `docs` and `butterfly` now
+  ship `zh-CN` / `en` dictionaries and their UI strings (pager, TOC, footer, empty states, search
+  panel, copy button) were moved to `t()`; each base layout injects `window.__XFM_I18N__` for
+  client scripts. `xfm doctor` checks that every key referenced by templates exists in all
+  declared dictionaries, and `theme.json` of the three themes declares `i18n`.
+- **Search index sharding**: `xfm-plugin-search` accepts `search.shardSize` (default 200; `0` /
+  `false` disables). When the index exceeds the threshold, `search.json` becomes a manifest
+  (`{ version: 2, generated, count, shardSize, shards }`) and items move into `search-0.json`,
+  `search-1.json`, … next to the index path. Small sites keep the single-file
+  `{ version: 1, count, items }` format, so older search panels keep working. The theme search
+  panel (`assets/search.js`) fetches shards in order and shows load progress.
+  **`xfm-plugin-search` 0.4.4**.
+
+### Changed
+
+- **Dev editing is incremental**: `xfm dev` now caches parsed Markdown by content hash and runs
+  rebuilds through a coalescing change queue, so saving one file on a 300-page site completes in
+  about 30–40 ms (308 of 309 pages served from the parse cache; `bench/bench.js` reports the
+  number as "dev single-file save"). The production build path is unchanged.
+- **`applyBase()` once**: theme templates now write root-absolute URLs without a base prefix in
+  the source; the render exit applies `site.base` uniformly.
+- **Theme packages** `xfmpress-theme-default`, `xfmpress-theme-docs` and
+  `xfmpress-theme-butterfly` 0.4.27 include their `i18n/` dictionaries in the npm `files` list and
+  require `xfmpress >= 0.4.27`. The `nav`, `company` and `enterprise` themes drive their copy from
+  `site.*` / `data/*.json` and do not declare an `i18n` capability yet.
+
+### Fixed
+
+- **`xfm-plugin-seo` no longer double-prefixes the default share image**: `site.helpers.imageUrl`
+  is now idempotent with respect to `site.base` (a path already starting with the base is not
+  prefixed twice), and the SEO plugin computes the fallback image in one pass.
+
 ## [0.4.26] - 2026-12-18
 
 ### Added
