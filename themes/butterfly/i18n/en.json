@@ -1,0 +1,85 @@
+{
+  "nav": {
+    "search": "Search",
+    "searchAria": "Search posts",
+    "searchTitle": "Search (Ctrl+K)",
+    "themeToggle": "Toggle theme",
+    "themeToggleTitle": "Switch light / dark",
+    "menuOpen": "Open menu",
+    "backTop": "Back to top"
+  },
+  "footer": {
+    "powered": "Built with <a href=\"https://github.com/xfm0797/xfm\">xfm</a> · Static · Zero JS dependencies"
+  },
+  "pager": {
+    "label": "Pagination"
+  },
+  "toc": {
+    "label": "Contents",
+    "title": "Table of contents"
+  },
+  "unit": {},
+  "index": {
+    "scrollDown": "Scroll down"
+  },
+  "archive": {
+    "count": "{n} posts",
+    "empty": "No posts yet. Run <code>xfm new my-first-post</code> to get started."
+  },
+  "categories": {
+    "count": "{n} posts",
+    "latest": "Latest · {title}",
+    "empty": "No categories yet. Add <code>category: Tech</code> to a post's front-matter."
+  },
+  "collection": {
+    "empty": "No content yet"
+  },
+  "taxonomy": {
+    "empty": "No content yet"
+  },
+  "empty": {
+    "posts": "No posts yet. Run <code>xfm new my-first-post</code> to get started."
+  },
+  "post": {
+    "updated": "Updated {date}",
+    "minutesRead": "{n} min read",
+    "author": "Author: {author}",
+    "link": "Permalink: {url}",
+    "copyright": "Copyright: please credit the source when reposting.",
+    "adjacentLabel": "Previous / next",
+    "prev": "← Previous",
+    "next": "Next →",
+    "related": "You may also like"
+  },
+  "sidebar": {
+    "articles": "Posts",
+    "categories": "Categories",
+    "tags": "Tags",
+    "rss": "RSS feed",
+    "categoriesTitle": "Categories",
+    "allCategories": "All categories →",
+    "tagsTitle": "Tags",
+    "recentTitle": "Latest posts",
+    "archivesTitle": "Archives",
+    "archivesSummary": "{count} posts in total, ordered by time.",
+    "browseArchives": "Browse archives →"
+  },
+  "ui": {
+    "search": {
+      "label": "Site search",
+      "placeholder": "Search posts… (Esc to close)",
+      "hint": "↑↓ to select · ↵ to open",
+      "loading": "Loading index…",
+      "loadingShards": "Loading index {done}/{total}…",
+      "error": "Index not found: enable the <code>search</code> plugin in config and rebuild.",
+      "empty": "No matching posts.",
+      "results": "{n} results",
+      "recent": "Latest {n} posts"
+    },
+    "copy": {
+      "label": "Copy",
+      "aria": "Copy code",
+      "done": "Copied"
+    }
+  }
+}

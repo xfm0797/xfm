@@ -1,5 +1,5 @@
 {% if pagination and pagination.totalPages > 1 %}
-<nav class="pager" aria-label="分页">
+<nav class="pager" aria-label="{{ t('pager.label') }}">
   {% if pagination.prev %}
   <a class="pager-step" href="{{ pagination.prev }}" rel="prev">←</a>
   {% else %}

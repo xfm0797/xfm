@@ -1,9 +1,9 @@
 {% if pagination and pagination.totalPages > 1 %}
-<nav class="pager" aria-label="分页">
+<nav class="pager" aria-label="{{ t('pager.label') }}">
   {% if pagination.prev %}
-  <a class="pager-step" href="{{ pagination.prev }}" rel="prev">← 上一页</a>
+  <a class="pager-step" href="{{ pagination.prev }}" rel="prev">← {{ t('pager.prev') }}</a>
   {% else %}
-  <span class="pager-step is-disabled">← 上一页</span>
+  <span class="pager-step is-disabled">← {{ t('pager.prev') }}</span>
   {% endif %}
 
   <span class="pager-nums">
@@ -15,9 +15,9 @@
   </span>
 
   {% if pagination.next %}
-  <a class="pager-step" href="{{ pagination.next }}" rel="next">下一页 →</a>
+  <a class="pager-step" href="{{ pagination.next }}" rel="next">{{ t('pager.next') }} →</a>
   {% else %}
-  <span class="pager-step is-disabled">下一页 →</span>
+  <span class="pager-step is-disabled">{{ t('pager.next') }} →</span>
   {% endif %}
 </nav>
 {% endif %}

@@ -28,13 +28,6 @@
  *
  * 冲突处理：旧地址上如果本来就有一篇真页面，跳过并告警 —— 不覆盖真实内容。
  */
-const esc = (s) =>
-  String(s == null ? '' : s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-
 /** 旧地址规范化：补前导斜杠，去掉 query/hash，`/x` 视作 `/x/` */
 function normFrom(u) {
   let s = String(u || '').trim();
@@ -62,7 +55,7 @@ function toFilePath(url) {
 }
 
 module.exports = (site) => {
-  const { withBase } = site.helpers;
+  const { withBase, escapeHtml: esc } = site.helpers;
   const base = site.config.site.base;
 
   /** 页面里引用的地址要补 base；外链原样 */
@@ -91,6 +84,7 @@ module.exports = (site) => {
 
   return {
     name: 'redirect',
+    apiVersion: 1,
 
     afterBuild(site) {
       const map = new Map();

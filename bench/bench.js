@@ -74,11 +74,33 @@ async function phases() {
   const warm = [];
   for (let i = 0; i < 3; i++) warm.push(run());
 
+  // dev 单文件保存：启动后改一篇文章，连续三轮 rebuild 的耗时（解析缓存 + 增量缓存命中）
+  const { DevServer } = require('../lib/engine/server');
+  const dev = new DevServer(dir, { port: 0 });
+  await dev.start();
+  const hot = [];
+  let hotCached = 0;
+  try {
+    for (const w of dev.watchers) { try { w.close(); } catch (e) { /* ignore */ } }
+    dev.watchers = [];
+    const target = path.join(dir, 'content/posts/post-0000.md');
+    for (let i = 0; i < 3; i++) {
+      fs.appendFileSync(target, `\n补充第 ${i} 次保存。`);
+      const t = performance.now();
+      await dev.rebuild();
+      hot.push(performance.now() - t);
+      hotCached = dev.site.stats.cached;
+    }
+  } finally {
+    await dev.close();
+  }
+
   const p = await phases();
   const rate = (ms) => (p.pages / (ms / 1000)).toFixed(0);
   console.log('分阶段（毫秒）:', p.T);
   console.log(`\n冷构建（dist 为空）   最优 ${Math.min(...cold).toFixed(0)}ms  中位 ${med(cold).toFixed(0)}ms  ≈ ${rate(med(cold))} 页/秒`);
-  console.log(`重复构建（产物未变）  最优 ${Math.min(...warm).toFixed(0)}ms  中位 ${med(warm).toFixed(0)}ms  ≈ ${rate(med(warm))} 页/秒\n`);
+  console.log(`重复构建（产物未变）  最优 ${Math.min(...warm).toFixed(0)}ms  中位 ${med(warm).toFixed(0)}ms  ≈ ${rate(med(warm))} 页/秒`);
+  console.log(`dev 单文件保存        最优 ${Math.min(...hot).toFixed(0)}ms  中位 ${med(hot).toFixed(0)}ms  命中缓存 ${hotCached}/${p.pages} 页\n`);
 
   fs.rmSync(dir, { recursive: true, force: true });
 })();

@@ -8,7 +8,7 @@
     <h1>{{ site.title }}</h1>
     {% if site.subtitle || site.description %}<p class="banner-sub">{{ site.subtitle || site.description }}</p>{% endif %}
   </div>
-  <a class="scroll-down" href="#main" aria-label="向下滚动"><i></i></a>
+  <a class="scroll-down" href="#main" aria-label="{{ t('index.scrollDown') }}"><i></i></a>
 </section>
 {% endblock %}
 {% block main %}

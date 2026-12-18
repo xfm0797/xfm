@@ -5,8 +5,10 @@
   "type": "commonjs",
   "files": [
     "layouts",
+    "theme.json",
     "partials",
     "assets",
+    "i18n",
     "theme.config.js",
     "README.md",
     "screenshot.png"

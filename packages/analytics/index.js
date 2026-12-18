@@ -24,26 +24,19 @@
  *
  * provider 也可以是数组：['umami', 'google'] 同时埋两套（迁移期常见）。
  */
-const esc = (s) =>
-  String(s == null ? '' : s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-
-/** 各服务的最小可用片段 */
+/** 各服务的最小可用片段（esc 由内核 site.helpers.escapeHtml 注入，不再各自复制一份） */
 const PROVIDERS = {
-  umami(o) {
+  umami(o, esc) {
     const src = o.src || 'https://umami.example.com/script.js';
     return `<script defer src="${esc(src)}" data-website-id="${esc(o.id || '')}"></script>`;
   },
 
-  plausible(o) {
+  plausible(o, esc) {
     const src = o.src || 'https://plausible.io/js/script.js';
     return `<script defer data-domain="${esc(o.domain || '')}" src="${esc(src)}"></script>`;
   },
 
-  google(o) {
+  google(o, esc) {
     const id = esc(o.id || '');
     return (
       `<script async src="https://www.googletagmanager.com/gtag/js?id=${id}"></script>` +
@@ -70,6 +63,7 @@ const PROVIDERS = {
 };
 
 module.exports = (site) => {
+  const esc = site.helpers.escapeHtml;
   const cfg = site.config.analytics || {};
   const providers = Array.isArray(cfg.provider) ? cfg.provider : [cfg.provider || 'umami'];
   const inDev = cfg.dev === true;
@@ -83,13 +77,14 @@ module.exports = (site) => {
         console.warn(`[xfm-plugin-analytics] 未知 provider "${name}"，可选：${Object.keys(PROVIDERS).join(' / ')}`);
         return '';
       }
-      return fn(cfg[name] || cfg);
+      return fn(cfg[name] || cfg, esc);
     })
     .filter(Boolean)
     .join('\n');
 
   return {
     name: 'analytics',
+    apiVersion: 1,
 
     transformHtml(html, ctx) {
       if (!snippet) return html;

@@ -5,6 +5,7 @@
   "type": "commonjs",
   "files": [
     "layouts",
+    "theme.json",
     "partials",
     "assets",
     "README.md",

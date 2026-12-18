@@ -1,0 +1,56 @@
+{
+  "nav": {
+    "search": "Search",
+    "searchAria": "Search docs",
+    "searchTitle": "Search (Ctrl+K)"
+  },
+  "footer": {
+    "powered": "Built with xfm"
+  },
+  "pager": {
+    "label": "Pagination",
+    "prev": "Prev",
+    "next": "Next"
+  },
+  "toc": {
+    "label": "Contents",
+    "title": "On this page"
+  },
+  "unit": {
+    "minutes": "{n} min"
+  },
+  "index": {
+    "listTitle": "Contents"
+  },
+  "post": {
+    "minutesRead": "{n} min read",
+    "related": "Related posts"
+  },
+  "collection": {
+    "empty": "No content yet"
+  },
+  "taxonomy": {
+    "empty": "No content yet"
+  },
+  "empty": {
+    "posts": "No posts yet. Run <code>xfm new my-first-post</code> to get started."
+  },
+  "ui": {
+    "search": {
+      "label": "Site search",
+      "placeholder": "Search docs… (Esc to close)",
+      "hint": "↑↓ to select · ↵ to open",
+      "loading": "Loading index…",
+      "loadingShards": "Loading index {done}/{total}…",
+      "error": "Index not found: enable the <code>search</code> plugin in config and rebuild.",
+      "empty": "No matching posts.",
+      "results": "{n} results",
+      "recent": "Latest {n} posts"
+    },
+    "copy": {
+      "label": "Copy",
+      "aria": "Copy code",
+      "done": "Copied"
+    }
+  }
+}

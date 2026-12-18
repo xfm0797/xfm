@@ -10,7 +10,7 @@
     <a class="card-title" href="{{ post.url }}">{{ post.title }}</a>
     {% if post.desc %}<p class="card-desc">{{ post.desc }}</p>{% endif %}
   </article>
-  {% else %}<p class="empty">暂无内容</p>
+  {% else %}<p class="empty">{{ t('taxonomy.empty') }}</p>
   {% endfor %}
 </div>
 {% include "pager.html" %}

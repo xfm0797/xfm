@@ -1,0 +1,24 @@
+{
+  "name": "enterprise",
+  "capabilities": {
+    "listing": true,
+    "langListing": false,
+    "taxonomy": true,
+    "archives": true,
+    "categories": true,
+    "collections": true,
+    "toc": false,
+    "search": true,
+    "darkMode": false
+  },
+  "layouts": {
+    "index": "index.html",
+    "post": "post.html",
+    "page": "page.html",
+    "archives": "archives.html",
+    "categories": "categories.html",
+    "tags": "taxonomy.html",
+    "search": "search.html",
+    "collection": "collection.html"
+  }
+}

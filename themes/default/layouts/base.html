@@ -17,8 +17,8 @@
         {% for item in nav %}<a href="{{ item.url }}"{% if page.url == item.url %} class="active"{% endif %}>{{ item.title }}</a>
         {% endfor %}
         {% include "lang-switcher.html" %}
-        {% if site.search %}<button class="nav-search" type="button" data-search-open aria-label="搜索文章" title="搜索（Ctrl+K）"><span class="nav-search-text">搜索</span><kbd>/</kbd></button>{% endif %}
-        <button class="theme-toggle" id="theme-toggle" aria-label="切换主题" title="切换深浅色">◐</button>
+        {% if site.search %}<button class="nav-search" type="button" data-search-open aria-label="{{ t('nav.searchAria') }}" title="{{ t('nav.searchTitle') }}"><span class="nav-search-text">{{ t('nav.search') }}</span><kbd>/</kbd></button>{% endif %}
+        <button class="theme-toggle" id="theme-toggle" aria-label="{{ t('nav.themeToggle') }}" title="{{ t('nav.themeToggleTitle') }}">◐</button>
       </nav>
     </div>
   </header>
@@ -30,9 +30,10 @@
   <footer class="site-footer">
     <div class="wrap footer-inner">
       <p class="copyright">{{ site.copyright || ('© ' + site.title) }}</p>
-      <p class="powered">由 <a href="https://github.com/xfm0797/xfm">xfm</a> 构建 · 纯静态 · 零 JS 依赖</p>
+      <p class="powered">{{ t('footer.powered') | safe }}</p>
     </div>
   </footer>
+  <script>window.__XFM_I18N__={{ t('ui') | json | safe }};</script>
   <script src="{{ site.assets }}ux.js" defer></script>
   {% if site.search %}<script src="{{ site.assets }}search.js" defer data-index="{{ site.search.url }}"></script>{% endif %}
   <script>

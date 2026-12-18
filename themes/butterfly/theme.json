@@ -1,0 +1,23 @@
+{
+  "name": "butterfly",
+  "capabilities": {
+    "listing": true,
+    "langListing": true,
+    "taxonomy": true,
+    "archives": true,
+    "collections": true,
+    "toc": true,
+    "search": true,
+    "darkMode": true,
+    "i18n": ["zh-CN", "en"]
+  },
+  "layouts": {
+    "index": "index.html",
+    "post": "post.html",
+    "page": "page.html",
+    "archives": "archives.html",
+    "categories": "categories.html",
+    "tags": "taxonomy.html",
+    "collection": "collection.html"
+  }
+}

@@ -27,7 +27,7 @@ module.exports = (site) => {
 
   return {
     name: 'minify',
-
+    apiVersion: 1,
     transformHtml(html) {
       if (!html) return html;
       if (cfg.enabled === false || dev) return html;

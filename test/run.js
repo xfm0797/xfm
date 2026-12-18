@@ -2026,7 +2026,7 @@ async function testBuild() {
       const enHome = read('en/index.html');
       assert(/<html lang="en">/.test(enHome), '/en/ 的 html lang 不对');
       assert(enHome.includes('English one') && !enHome.includes('中文一'), '/en/ 列表内容不对');
-      assert(enHome.includes('共 3 篇文章'), '/en/ 的文章数应是 3 篇');
+      assert(enHome.includes('3 posts in total'), '/en/ 的文章数应是 3 篇（英文词典）');
       assert(enHome.includes('/en/page/2/'), '/en/ 缺下一页链接');
       assert(read('en/page/2/index.html').includes('English three'), '/en/page/2/ 内容不对');
       assert(enHome.includes('lang-switcher') && enHome.includes('href="/"'), '/en/ 缺切回默认语言的链接');
@@ -2236,6 +2236,155 @@ async function testConsistency() {
         fs.rmSync(srvRoot, { recursive: true, force: true });
       }
     });
+
+  await test('dev 增量重建：只重渲染改动页，解析缓存与页面数据不串轮', async () => {
+    const { DevServer } = require('../lib/engine/server');
+    const srvRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-dev-incr-'));
+    try {
+      fs.mkdirSync(path.join(srvRoot, 'content'), { recursive: true });
+      fs.writeFileSync(path.join(srvRoot, 'xfm.config.mjs'), `export default { site: { title: 'T' }, theme: 'default' };\n`);
+      const writePage = (name, body, titleExtra = '') =>
+        fs.writeFileSync(
+          path.join(srvRoot, 'content', name),
+          `---\ntitle: ${name}${titleExtra}\nlayout: page.html\n---\n\n${body}\n`
+        );
+      writePage('a.md', 'A 初始内容');
+      writePage('b.md', 'B 初始内容');
+      writePage('c.md', 'C 初始内容');
+
+      const dev = new DevServer(srvRoot, { port: 0 });
+      await dev.start();
+      try {
+        for (const w of dev.watchers) { try { w.close(); } catch (e) { /* ignore */ } }
+        dev.watchers = [];
+        const total = dev.site.pages.length;
+
+        // 模拟分页/插件往 data 上写东西；下一轮必须从干净的克隆开始
+        const first = dev.site.pages.find((p) => p.url === '/a/');
+        first.data.injected = '上一轮的脏数据';
+        first.data.nested = { deep: 1 };
+
+        writePage('a.md', 'A 改过的内容，长度也和原来不同');
+        await dev.rebuild();
+        const a = dev.site.pages.find((p) => p.url === '/a/');
+        assert(a.html.includes('A 改过的内容'), '改动页未重新渲染');
+        assert(!a.html.includes('A 初始内容'), '改动页残留旧内容');
+        assert.strictEqual(a.data.injected, undefined, '解析缓存把上一轮页面数据带到了下一轮');
+        assert.strictEqual(a.data.nested, undefined, '解析缓存把上一轮嵌套数据带到了下一轮');
+        assert.strictEqual(dev.site.stats.cached, total - 1, `只应重渲染 1 页，实际命中缓存 ${dev.site.stats.cached}/${total}`);
+
+        // front-matter 改动：标题要生效，其余页仍命中缓存
+        writePage('b.md', 'B 初始内容', ' 改标题');
+        await dev.rebuild();
+        const b = dev.site.pages.find((p) => p.url === '/b/');
+        assert.strictEqual(b.title, 'b.md 改标题');
+        assert(b.html.includes('b.md 改标题'), 'front-matter 改动未重新渲染');
+        assert.strictEqual(dev.site.stats.cached, total - 1, `front-matter 改动后应只有 1 页重渲染，实际命中 ${dev.site.stats.cached}/${total}`);
+      } finally {
+        await dev.close();
+      }
+    } finally {
+      fs.rmSync(srvRoot, { recursive: true, force: true });
+    }
+  });
+
+  await test('dev 监听队列：防抖窗口内多文件变更合并成一批处理', async () => {
+    const { DevServer } = require('../lib/engine/server');
+    const srvRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-dev-batch-'));
+    const waitFor = async (fn, ms) => {
+      const end = Date.now() + ms;
+      while (Date.now() < end) {
+        if (fn()) return true;
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      return fn();
+    };
+    try {
+      fs.mkdirSync(path.join(srvRoot, 'content'), { recursive: true });
+      fs.writeFileSync(path.join(srvRoot, 'xfm.config.mjs'), `export default { site: { title: 'T' }, theme: 'default' };\n`);
+      const file = (name) => path.join(srvRoot, 'content', name);
+      const writePage = (name, body) => fs.writeFileSync(file(name), `---\ntitle: ${name}\nlayout: page.html\n---\n\n${body}\n`);
+      writePage('a.md', 'A 旧');
+      writePage('b.md', 'B 旧');
+      writePage('c.md', 'C 旧');
+
+      const dev = new DevServer(srvRoot, { port: 0 });
+      await dev.start();
+      try {
+        for (const w of dev.watchers) { try { w.close(); } catch (e) { /* ignore */ } }
+        dev.watchers = [];
+        const events = [];
+        dev.broadcast = (m) => events.push(m);
+        assert.strictEqual(typeof dev.enqueueChange, 'function', 'DevServer 未暴露 enqueueChange');
+
+        // 同一防抖窗口内连写三个文件（编辑器保存 + 格式化改了多篇的场景）
+        writePage('a.md', 'A 批量');
+        writePage('b.md', 'B 批量');
+        writePage('c.md', 'C 批量');
+        dev.enqueueChange(file('a.md'));
+        dev.enqueueChange(file('b.md'));
+        dev.enqueueChange(file('c.md'));
+        await waitFor(() => events.some((e) => e.kind === 'reload'), 5000);
+
+        const reloads = events.filter((e) => e.kind === 'reload');
+        assert.strictEqual(reloads.length, 1, `三次变更应合并成一次重建，实际 ${reloads.length} 次`);
+        for (const [u, word] of [['/a/', 'A 批量'], ['/b/', 'B 批量'], ['/c/', 'C 批量']]) {
+          const p = dev.site.pages.find((x) => x.url === u);
+          assert(p.html.includes(word), `${u} 未更新（同批次变更被丢弃）`);
+          assert(!p.html.includes('旧'), `${u} 残留旧内容`);
+        }
+        const rel = reloads[0].file || '';
+        assert(rel.includes('a.md') && rel.includes('b.md') && rel.includes('c.md'), 'reload 事件未带上全部变更文件：' + rel);
+
+        // 只改 CSS：只广播 css，不触发重建
+        events.length = 0;
+        dev.enqueueChange(path.join(srvRoot, 'assets', 'style.css'));
+        await waitFor(() => events.some((e) => e.kind === 'css'), 2000);
+        assert(events.some((e) => e.kind === 'css'), 'CSS 变更未广播 css 事件');
+        assert(!events.some((e) => e.kind === 'reload'), '只改 CSS 不应触发重建');
+      } finally {
+        await dev.close();
+      }
+    } finally {
+      fs.rmSync(srvRoot, { recursive: true, force: true });
+    }
+  });
+
+  await test('dev 关闭时缓存落盘，下次启动直接命中', async () => {
+    const { DevServer } = require('../lib/engine/server');
+    const srvRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-dev-cache-'));
+    try {
+      fs.mkdirSync(path.join(srvRoot, 'content'), { recursive: true });
+      fs.writeFileSync(path.join(srvRoot, 'xfm.config.mjs'), `export default { site: { title: 'T' }, theme: 'default' };\n`);
+      fs.writeFileSync(path.join(srvRoot, 'content', 'x.md'), '---\ntitle: X\nlayout: page.html\n---\n\nhi\n');
+
+      const dev1 = new DevServer(srvRoot, { port: 0 });
+      await dev1.start();
+      const total = dev1.site.pages.length;
+      const cachePath = path.join(srvRoot, '.xfm', 'cache.json');
+      try {
+        // dev 期间缓存只更新内存，不落盘
+        assert(!fs.existsSync(cachePath), 'dev 运行期间不应每次保存都重写 cache.json');
+        fs.writeFileSync(path.join(srvRoot, 'content', 'x.md'), '---\ntitle: X\nlayout: page.html\n---\n\nhi2\n');
+        await dev1.rebuild();
+        assert(!fs.existsSync(cachePath), 'dev 重建后不应落盘 cache.json');
+      } finally {
+        await dev1.close();
+      }
+      assert(fs.existsSync(cachePath), 'dev 关闭后未落盘 cache.json');
+
+      const dev2 = new DevServer(srvRoot, { port: 0 });
+      await dev2.start();
+      try {
+        assert.strictEqual(dev2.site.stats.cached, total, `二次启动未命中缓存：cached=${dev2.site.stats.cached}/${total}`);
+        assert(dev2.site.pages.find((p) => p.url === '/x/').html.includes('hi2'));
+      } finally {
+        await dev2.close();
+      }
+    } finally {
+      fs.rmSync(srvRoot, { recursive: true, force: true });
+    }
+  });
 
   await test('dev 插件代码改动会热重载并重新渲染', async () => {
     const { DevServer } = require('../lib/engine/server');
@@ -3392,6 +3541,451 @@ async function testSafety() {
   });
 }
 
+/* ---------------- doctor / helpers / 插件 API / theme.json ---------------- */
+async function testTooling() {
+  console.log('\n诊断、插件 API 与主题能力清单');
+  const { execFileSync } = require('child_process');
+  const helpers = require('../lib/engine/helpers');
+  const { runDoctor, satisfies } = require('../lib/cli/doctor');
+
+  await test('xfm doctor：健康站点通过、--json 结构化输出、不写 dist', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-doctor-ok-'));
+    try {
+      scaffoldSite(root, ['--template=blog', '--title=体检站'], []);
+      const rep = await runDoctor(root);
+      const errs = rep.checks.filter((c) => c.level === 'error').map((c) => c.id + ':' + c.message);
+      assert.strictEqual(rep.ok, true, '健康站点应通过：' + errs.join(' | '));
+      const ids = rep.checks.map((c) => c.id);
+      for (const id of ['node', 'config', 'outdir', 'base', 'theme', 'plugins', 'content', 'links']) {
+        assert(ids.includes(id), '缺检查项 ' + id);
+      }
+      const themeCheck = rep.checks.find((c) => c.id === 'theme');
+      assert(themeCheck.message.includes('能力清单 theme.json'), '主题未读到 theme.json：' + themeCheck.message);
+      assert.strictEqual(rep.apiVersion, 1);
+      assert(!fs.existsSync(path.join(root, 'dist')), 'doctor 不应写 dist');
+      assert(!fs.existsSync(path.join(root, '.xfm')), 'doctor 不应写 .xfm 缓存');
+
+      const out = execFileSync(process.execPath, [BIN, 'doctor', root, '--json'], { encoding: 'utf8' });
+      const j = JSON.parse(out.slice(out.indexOf('{')));
+      assert.strictEqual(j.ok, true);
+      assert(j.checks.length >= 8);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  await test('xfm doctor：缺插件 / 缺布局 / base 与 url 重复前缀报错，--no-links 与退出码 1', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-doctor-bad-'));
+    try {
+      fs.writeFileSync(path.join(root, 'xfm.config.mjs'),
+        "export default { site: { title: '坏站', url: 'https://bad.example/blog/', base: '/blog' }, theme: 'default', plugins: ['nope'] };\n");
+      fs.mkdirSync(path.join(root, 'content', 'posts'), { recursive: true });
+      fs.writeFileSync(path.join(root, 'content', 'posts', 'a.md'),
+        '---\ntitle: A\nlayout: missing.html\ndate: 2026-01-02\n---\n正文');
+      const rep = await runDoctor(root, { links: false });
+      assert.strictEqual(rep.ok, false);
+      const one = (id) => rep.checks.find((c) => c.id === id);
+      const detail = (c) => (c.detail || []).join('\n');
+      assert.strictEqual(one('plugins').level, 'error');
+      assert(/nope/.test(one('plugins').message + detail(one('plugins'))), '插件加载失败未提及 nope');
+      assert.strictEqual(one('theme').level, 'error');
+      assert(/missing\.html/.test(detail(one('theme'))), '缺布局未报出：' + detail(one('theme')));
+      assert.strictEqual(one('base').level, 'warn');
+      assert(/重复前缀/.test(detail(one('base'))), 'base 与 url 重复前缀未提示：' + detail(one('base')));
+      assert(!one('links'), 'links:false 不应做链接检查');
+
+      let code = 0;
+      let out = '';
+      try {
+        execFileSync(process.execPath, [BIN, 'doctor', root, '--no-links'], { stdio: 'pipe', encoding: 'utf8' });
+      } catch (e) {
+        code = e.status;
+        out = String(e.stdout || '') + String(e.stderr || '');
+      }
+      assert.strictEqual(code, 1, '有 error 时退出码应为 1');
+      assert(/体检未通过/.test(out), out.slice(-300));
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  await test('xfm doctor：站内死链报错，deadlinks.ignore 可放行', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-doctor-links-'));
+    try {
+      fs.writeFileSync(path.join(root, 'xfm.config.mjs'),
+        "export default { site: { title: '链站' }, theme: 'default' };\n");
+      fs.mkdirSync(path.join(root, 'content', 'posts'), { recursive: true });
+      fs.writeFileSync(path.join(root, 'content', 'posts', 'a.md'),
+        '---\ntitle: A\nlayout: post.html\ndate: 2026-01-02\n---\n[坏链](/no-such-page/)');
+      fs.writeFileSync(path.join(root, 'content', 'index.md'),
+        '---\ntitle: 首页\nlayout: index.html\ntype: page\n---\n');
+      const bad = await runDoctor(root);
+      const links = bad.checks.find((c) => c.id === 'links');
+      assert.strictEqual(links.level, 'error', JSON.stringify(bad.checks));
+      assert(/no-such-page/.test((links.detail || []).join('\n')));
+      assert.strictEqual(bad.ok, false);
+
+      fs.writeFileSync(path.join(root, 'xfm.config.mjs'),
+        "export default { site: { title: '链站' }, theme: 'default', deadlinks: { ignore: ['/no-such-page/'] } };\n");
+      const good = await runDoctor(root);
+      const links2 = good.checks.find((c) => c.id === 'links');
+      assert.strictEqual(links2.level, 'ok', JSON.stringify(links2));
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  await test('doctor satisfies：常见 semver 范围判断', () => {
+    assert(satisfies('0.4.26', '>=0.4.0'));
+    assert(!satisfies('0.4.26', '>=0.5.0'));
+    assert(satisfies('0.4.26', '^0.4.2'));
+    assert(!satisfies('0.5.0', '^0.4.2'));
+    assert(satisfies('1.2.3', '~1.2.0'));
+    assert(!satisfies('1.3.0', '~1.2.0'));
+    assert(satisfies('0.4.26', '>=0.4.0 <0.5.0'));
+    assert(satisfies('0.4.26', '>=9.0.0 || >=0.4.0'));
+    assert(satisfies('0.4.26', 'latest'), '不认识的写法不应误报');
+    assert(!satisfies('bad', '>=0.0.1'));
+  });
+
+  await test('helpers：slugify / html / html.safe 转义规则', () => {
+    assert.strictEqual(helpers.slugify('Hello World! 你好'), 'hello-world-你好');
+    assert.strictEqual(helpers.slugify('<b>Bold</b> & amp'), 'bold-amp');
+    assert.strictEqual(helpers.slugify('!!!', 'fallback'), 'fallback');
+    const { html } = helpers;
+    assert.strictEqual(
+      String(html`<a href="${'/?a=1&b="'}">${'<x>'}</a>`),
+      '<a href="/?a=1&amp;b=&quot;">&lt;x&gt;</a>'
+    );
+    const list = html`<ul>${[1, 2].map((n) => html`<li>${n < 2 ? '<' : n}</li>`)}</ul>`;
+    assert.strictEqual(String(list), '<ul><li>&lt;</li><li>2</li></ul>');
+    assert.strictEqual(String(html`${null}${false}${0}`), '0');
+    assert.strictEqual(String(html`<div>${html.safe('<i>x</i>')}</div>`), '<div><i>x</i></div>');
+    assert.strictEqual(String(html`<div>${helpers.html.safe('<b>y</b>')}</div>`), '<div><b>y</b></div>');
+    assert.strictEqual(helpers.html.escape('<z>'), '&lt;z&gt;');
+  });
+
+  await test('helpers：imageUrl 补 base / 绝对地址 / 幂等，localDay 本地日历日', () => {
+    const { imageUrl, localDay } = helpers;
+    assert.strictEqual(imageUrl('/og.png', { url: 'https://ex.com', base: '/blog/' }), 'https://ex.com/blog/og.png');
+    assert.strictEqual(imageUrl('og.png', { base: '/blog/' }), '/blog/og.png');
+    assert.strictEqual(imageUrl('/blog/og.png', { base: '/blog/' }), '/blog/og.png', '已带 base 不应叠加');
+    assert.strictEqual(imageUrl('/blog/og.png', { url: 'https://ex.com', base: '/blog/' }), 'https://ex.com/blog/og.png');
+    assert.strictEqual(imageUrl('https://cdn.example/a.png', { base: '/blog/' }), 'https://cdn.example/a.png');
+    assert.strictEqual(imageUrl('//cdn.example/a.png', {}), '//cdn.example/a.png');
+    assert.strictEqual(imageUrl('data:image/png;base64,AA', {}), 'data:image/png;base64,AA');
+    assert.strictEqual(imageUrl('', {}), '');
+    assert.strictEqual(localDay('2026-01-02'), '2026-01-02');
+    assert.strictEqual(localDay(new Date(2026, 0, 2, 23, 30)), '2026-01-02');
+    assert.strictEqual(localDay(''), '');
+  });
+
+  await test('插件 apiVersion：不兼容拒绝加载，缺省/1 通过，官方插件统一声明并复用 helpers', () => {
+    const { PluginSystem, API_VERSION } = require('../lib/engine/plugins');
+    assert.strictEqual(API_VERSION, 1);
+    const ps = new PluginSystem({ helpers, config: { site: {} } });
+    assert.throws(() => ps.use({ name: 'future', apiVersion: 2 }, '[test]'), /apiVersion=2/);
+    assert.throws(() => ps.use({ name: 'bad', apiVersion: 'x' }, '[test]'), /apiVersion/);
+    ps.use({ name: 'legacy' });
+    ps.use({ name: 'current', apiVersion: 1 });
+    assert(ps.names().includes('legacy') && ps.names().includes('current'));
+
+    const pkgRoot = path.join(__dirname, '..', 'packages');
+    const names = fs.readdirSync(pkgRoot).filter((n) => fs.existsSync(path.join(pkgRoot, n, 'index.js')));
+    assert(names.length >= 18, '插件包数量异常：' + names.length);
+    for (const name of names) {
+      const src = fs.readFileSync(path.join(pkgRoot, name, 'index.js'), 'utf8');
+      assert(/apiVersion:\s*1\b/.test(src), `插件 ${name} 未声明 apiVersion: 1`);
+      assert(!/\bconst esc\s*=\s*\(s\)\s*=>/.test(src), `插件 ${name} 仍自带 esc 复制`);
+    }
+  });
+
+  await test('theme.json 能力清单：capability / has / 分页判断走清单，6 个主题声明齐全', async () => {
+    const { Theme } = require('../lib/engine/theme');
+    const { Site } = require('../lib/engine/site');
+    const themesDir = path.join(__dirname, '..', 'themes');
+    const docs = await Theme.load(path.join(themesDir, 'docs'), { base: '/' });
+    assert.strictEqual(docs.capability('listing'), false);
+    assert.strictEqual(docs.has('index.html'), true);
+    assert.strictEqual(docs.has('nope.html'), false);
+    assert.strictEqual(docs.capability('nope'), undefined);
+    const def = await Theme.load(path.join(themesDir, 'default'), { base: '/' });
+    assert.strictEqual(def.capability('listing'), true);
+    assert.deepStrictEqual(def.manifest.capabilities.i18n, ['zh-CN', 'en']);
+
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-theme-cap-'));
+    try {
+      fs.writeFileSync(path.join(root, 'xfm.config.mjs'), "export default { site: { title: 'X' }, theme: 'default' };\n");
+      fs.mkdirSync(path.join(root, 'content'), { recursive: true });
+      const site = new Site(await loadConfig(root), root);
+      site.theme = docs;
+      assert.strictEqual(site._layoutUsesPosts('index.html'), false, 'docs 声明 listing:false，不应视作列表布局');
+      site.theme = def;
+      assert.strictEqual(site._layoutUsesPosts('index.html'), true, 'default 声明 listing:true，index.html 应视作列表布局');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+
+    let count = 0;
+    for (const name of fs.readdirSync(themesDir)) {
+      const dir = path.join(themesDir, name);
+      if (!fs.existsSync(path.join(dir, 'theme.json'))) continue;
+      count++;
+      const t = await Theme.load(dir, { base: '/' });
+      assert(t.manifest && t.manifest.capabilities, `${name} theme.json 缺 capabilities`);
+      for (const f of Object.values(t.manifest.layouts || {})) {
+        assert(t.has(f), `${name} 声明的布局不存在：${f}`);
+      }
+      const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+      assert((pkg.files || []).includes('theme.json'), `${name} package.json files 缺 theme.json`);
+    }
+    assert.strictEqual(count, 6, '应有 6 个内置主题声明 theme.json');
+  });
+
+  await test('模板 strict 模式：未定义根变量抛错，set / for / loop 变量正常', () => {
+    const loose = compile('{{ a }}{{ ghost }}', 'strict-loose');
+    assert.strictEqual(loose({ a: 1 }, {}), '1');
+    const strict = compile('{{ a }}{{ ghost }}', 'strict-run');
+    assert.throws(() => strict({ a: 1 }, { strict: true }), /未定义变量 "ghost"/);
+    assert.strictEqual(strict({ a: 1, ghost: 'ok' }, { strict: true }), '1ok');
+    const scoped = compile('{% set x = 2 %}{% for i in [1,2] %}{{ i }}{{ loop.index }}{% endfor %}{{ x }}', 'strict-scope');
+    assert.strictEqual(scoped({}, { strict: true }), '11222');
+  });
+
+  await test('模板 lint：识别未定义根变量，跳过属性/对象键/函数参数/注释/raw', () => {
+    const { lintTemplate } = require('../lib/engine/template');
+    assert.deepStrictEqual(
+      lintTemplate('{{ site.title }} {{ page.url }} {{ posts.length }}', 't', { known: ['site', 'page', 'posts'] }),
+      []
+    );
+    assert.deepStrictEqual(
+      lintTemplate('{{ ghost }}{{ a.b }}{{ "str" }}{{ 1 + 2 }}{{ ghost | default("x") }}', 't', { known: [] }),
+      ['ghost', 'a']
+    );
+    assert.deepStrictEqual(
+      lintTemplate('{% for p in items %}{{ p.title }}{{ loop.index }}{% endfor %}{% set x = baseVar %}{{ x }}', 't', { known: [] }),
+      ['items', 'baseVar']
+    );
+    assert.deepStrictEqual(
+      lintTemplate('{{ {k: 1}.k }}{{ list.filter(function (p) { return p.ok; }) }}', 't', { known: ['list'] }),
+      []
+    );
+    assert.deepStrictEqual(
+      lintTemplate('{# {{ ghost }} #}{% raw %}{{ ghost2 }}{% endraw %}{{ real }}', 't', { known: [] }),
+      ['real']
+    );
+  });
+
+  await test('模板 strict / lint 接入站点：strict 构建报错（主线程与 worker），doctor 只警告 lint', async () => {
+    const { Site } = require('../lib/engine/site');
+    const { Theme } = require('../lib/engine/theme');
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-strict-'));
+    try {
+      fs.mkdirSync(path.join(root, 'themes', 't', 'layouts'), { recursive: true });
+      fs.writeFileSync(path.join(root, 'themes', 't', 'layouts', 'post.html'),
+        '<html><body>{{ page.title }} {{ ghost }}</body></html>');
+      fs.writeFileSync(path.join(root, 'themes', 't', 'layouts', 'index.html'),
+        '<html><body>{% for p in posts %}{{ p.title }}{% endfor %}</body></html>');
+      fs.mkdirSync(path.join(root, 'content', 'posts'), { recursive: true });
+      fs.writeFileSync(path.join(root, 'content', 'posts', 'a.md'),
+        '---\ntitle: A\nlayout: post.html\ndate: 2026-01-02\n---\n正文');
+      const cfg = (extra = '') => `export default { site: { title: '严格站' }, theme: 'themes/t'${extra} };\n`;
+
+      // lint：只报 post.html 的 ghost
+      const theme = await Theme.load(path.join(root, 'themes', 't'), {});
+      assert.deepStrictEqual(theme.lint(['site', 'page', 'posts', 'nav', 'content']), [
+        { file: 'layouts/post.html', ids: ['ghost'] },
+      ]);
+
+      // doctor：lint 只是 warn，不让站点不通过
+      fs.writeFileSync(path.join(root, 'xfm.config.mjs'), cfg());
+      const rep = await runDoctor(root);
+      const lintCheck = rep.checks.find((c) => c.id === 'lint');
+      assert.strictEqual(lintCheck.level, 'warn', JSON.stringify(lintCheck));
+      assert(/post\.html: ghost/.test((lintCheck.detail || []).join('\n')));
+      assert.strictEqual(rep.ok, true, 'lint 只是警告，不影响 ok');
+
+      // 非 strict：未定义变量渲染为空
+      let site = new Site(await loadConfig(root), root, { mode: 'production', incremental: false });
+      await site.init();
+      await site.build();
+      const out = fs.readFileSync(path.join(root, 'dist', 'posts', 'a', 'index.html'), 'utf8');
+      assert(/<body>A\s*<\/body>/.test(out), out);
+
+      // strict：主线程路径报错
+      fs.writeFileSync(path.join(root, 'xfm.config.mjs'), cfg(', templates: { strict: true }'));
+      site = new Site(await loadConfig(root), root, { mode: 'production', incremental: false });
+      await site.init();
+      let msg = '';
+      try { await site.build(); } catch (e) { msg = e.message; }
+      assert(/未定义变量 "ghost"/.test(msg), '主线程 strict 未报错：' + msg);
+
+      // strict：worker 池路径同样报错（workerThreshold: 1 强制走 worker）
+      fs.writeFileSync(path.join(root, 'xfm.config.mjs'), cfg(', templates: { strict: true }, workerThreshold: 1'));
+      site = new Site(await loadConfig(root), root, { mode: 'production', incremental: false });
+      await site.init();
+      msg = '';
+      try { await site.build(); } catch (e) { msg = e.message; }
+      assert(/未定义变量 "ghost"/.test(msg), 'worker strict 未报错：' + msg);
+      assert(site.stats.workers > 0, '未走 worker 池');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  await test('搜索索引分片：超过 shardSize 输出清单 + 分片，阈值内单文件，shardSize:0/false 关闭', () => {
+    const searchPlugin = require('../packages/search');
+    const run = (count, search) => {
+      const cfg = { site: { base: '/' }, search };
+      const plugin = searchPlugin({ helpers, config: cfg });
+      const documents = [];
+      for (let i = 0; i < count; i++) {
+        documents.push({
+          url: `/posts/p${i}/`,
+          title: `T${i}`,
+          description: '',
+          tags: ['x'],
+          category: 'c',
+          date: `2026-01-0${(i % 9) + 1}`,
+          html: `<p>body ${i}</p>`,
+        });
+      }
+      const files = plugin.afterBuild({ documents, config: cfg, helpers });
+      return files.map((f) => ({ path: f.path, json: JSON.parse(f.contents) }));
+    };
+
+    // 小站（≤ 阈值）：保持单文件 version 1，兼容旧 search.js
+    const small = run(7, {});
+    assert.strictEqual(small.length, 1);
+    assert.strictEqual(small[0].path, 'search.json');
+    assert.strictEqual(small[0].json.version, 1);
+    assert.strictEqual(small[0].json.count, 7);
+    assert.strictEqual(small[0].json.items.length, 7);
+
+    // 超过 shardSize：清单 version 2 + 分片文件
+    const big = run(7, { shardSize: 3 });
+    assert.strictEqual(big.length, 4, '应有清单 + 3 个分片');
+    assert.strictEqual(big[0].path, 'search.json');
+    assert.strictEqual(big[0].json.version, 2);
+    assert.strictEqual(big[0].json.count, 7);
+    assert.strictEqual(big[0].json.shardSize, 3);
+    assert.deepStrictEqual(big[0].json.shards, ['search-0.json', 'search-1.json', 'search-2.json']);
+    assert(!Array.isArray(big[0].json.items), '清单里不应再带 items');
+    const parts = big.slice(1);
+    assert.deepStrictEqual(parts.map((p) => p.json.items.length), [3, 3, 1]);
+    assert(parts.every((p) => p.json.generated === big[0].json.generated && p.json.count === 7));
+    const all = parts.flatMap((p) => p.json.items.map((it) => it.url));
+    assert.strictEqual(new Set(all).size, 7, '分片合起来应正好 7 条且不重复');
+    assert.deepStrictEqual(parts.map((p) => p.json.index), [0, 1, 2]);
+
+    // 嵌套路径：分片跟索引放同一目录
+    const nested = run(5, { path: 'data/search.json', shardSize: 2 });
+    assert.strictEqual(nested[0].path, 'data/search.json');
+    assert.deepStrictEqual(nested[0].json.shards, ['search-0.json', 'search-1.json', 'search-2.json']);
+    assert(nested.slice(1).every((p) => p.path.startsWith('data/search-')), JSON.stringify(nested.map((p) => p.path)));
+
+    // 关闭分片：0 或 false 一律单文件
+    for (const off of [0, false]) {
+      const r = run(9, { shardSize: off });
+      assert.strictEqual(r.length, 1, `shardSize=${off} 应关闭分片`);
+      assert.strictEqual(r[0].json.version, 1);
+    }
+    // 正好等于阈值也不分片
+    assert.strictEqual(run(3, { shardSize: 3 }).length, 1);
+  });
+
+  await test('主题 i18n：t() 插值 / 子对象 / 语言回退 / 缺失返回键名', async () => {
+    const { Theme } = require('../lib/engine/theme');
+    const def = await Theme.load(path.join(__dirname, '..', 'themes', 'default'), { base: '/' });
+    assert.deepStrictEqual(Object.keys(def.i18n).sort(), ['en', 'zh-CN']);
+    assert.strictEqual(def.t('pager.prev', 'zh-CN'), '上一页');
+    assert.strictEqual(def.t('pager.prev', 'en'), 'Prev');
+    assert.strictEqual(def.t('unit.minutes', 'en', { n: 3 }), '3 min');
+    assert.strictEqual(def.t('unit.minutes', 'zh-CN', { n: 3 }), '3 分钟');
+    assert(/2 篇/.test(def.t('home.archivesSummary', 'zh-CN', { count: 2 })));
+
+    // 语言回退：大小写/下划线归一 → 主语言前缀 → zh-CN
+    assert.strictEqual(def.t('pager.prev', 'zh'), '上一页');
+    assert.strictEqual(def.t('pager.prev', 'EN_us'), 'Prev');
+    assert.strictEqual(def.t('pager.prev', 'fr'), '上一页', '未知语言回退到 zh-CN');
+    assert.strictEqual(def.t('pager.prev'), '上一页', '不传语言用站点默认 zh-CN');
+
+    // 子对象：t('ui') 返回拍平的点分键，供 window.__XFM_I18N__ 注入前端
+    const ui = def.t('ui', 'zh-CN');
+    assert.strictEqual(typeof ui, 'object');
+    assert.strictEqual(ui['search.label'], '站内搜索');
+    assert.strictEqual(ui['copy.done'], '已复制');
+    assert.strictEqual(def.t('ui', 'en')['search.label'], 'Site search');
+
+    // 缺失键返回键名本身
+    assert.strictEqual(def.t('nope.key', 'zh-CN'), 'nope.key');
+
+    // 没有 i18n/ 目录的旧主题：返回键名，不抛错
+    const { compile } = require('../lib/engine/template');
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-theme-noi18n-'));
+    try {
+      fs.mkdirSync(path.join(root, 'layouts'), { recursive: true });
+      fs.writeFileSync(path.join(root, 'layouts', 'index.html'), '<p>{{ t("a.b") }}</p>');
+      const bare = await Theme.load(root, { base: '/', lang: 'en' });
+      assert.deepStrictEqual(bare.i18n, {});
+      assert.strictEqual(bare.t('a.b'), 'a.b');
+      assert.deepStrictEqual(bare.i18nKeys(), ['a.b']);
+      assert.strictEqual(compile('{{ t("x.y") }}')({ t: (k) => bare.t(k, 'en') }, {}), 'x.y');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  await test('内建主题 i18n 接入站点：多语言页取对应词典、注入 __XFM_I18N__、search.js 支持分片', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xfm-theme-i18n-'));
+    try {
+      scaffoldSite(dir, ['--template=blog', '--title=文案站'], []);
+      const cfgFile = path.join(dir, 'xfm.config.mjs');
+      let cfg = fs.readFileSync(cfgFile, 'utf8');
+      cfg = cfg.replace("    lang: 'zh-CN',", "    lang: 'zh-CN',\n    languages: ['zh-CN', 'en'],");
+      fs.writeFileSync(cfgFile, cfg);
+      fs.writeFileSync(path.join(dir, 'content', 'posts', 'zh.md'),
+        '---\ntitle: 你好\ndate: 2020-01-01\nlang: zh-CN\ntranslationKey: hello\ntags: [测试]\n---\n中文正文\n');
+      fs.writeFileSync(path.join(dir, 'content', 'posts', 'en.md'),
+        '---\ntitle: Hello\ndate: 2020-01-01\nlang: en\ntranslationKey: hello\ntags: [test]\n---\nEnglish body\n');
+
+      // doctor：模板词条与词典一致
+      const rep = await runDoctor(dir, { links: false });
+      const i18nCheck = rep.checks.find((c) => c.id === 'i18n');
+      assert(i18nCheck, 'doctor 缺 i18n 检查项');
+      assert.strictEqual(i18nCheck.level, 'ok', JSON.stringify(i18nCheck));
+      assert(/2 种语言/.test(i18nCheck.message) && /无缺失/.test(i18nCheck.message), i18nCheck.message);
+
+      execFileSync(process.execPath, [BIN, 'build', dir], { stdio: 'pipe' });
+      const dist = path.join(dir, 'dist');
+      const zh = fs.readFileSync(path.join(dist, 'posts', 'zh', 'index.html'), 'utf8');
+      const en = fs.readFileSync(path.join(dist, 'posts', 'en', 'index.html'), 'utf8');
+      assert(zh.includes('由 <a href="https://github.com/xfm0797/xfm">xfm</a> 构建'), '中文页 footer 文案不对');
+      assert(en.includes('Built with <a href="https://github.com/xfm0797/xfm">xfm</a>'), '英文页 footer 应取 en 词典');
+      assert(/window\.__XFM_I18N__=\{"search\.label":"站内搜索"/.test(zh), '中文页缺 __XFM_I18N__ 或内容不对');
+      assert(/"search\.label":"Site search"/.test(en) && /"copy\.done":"Copied"/.test(en), '英文页 __XFM_I18N__ 不对');
+      assert(/aria-label="Toggle theme"/.test(en) && /aria-label="切换主题"/.test(zh), '主题切换按钮文案未按语言切换');
+      assert(/Lang|语言/.test(zh) || /lang-switcher/.test(zh), '多语言站应输出语言切换器');
+
+      // 英文首页（/<lang>/）也应取 en 词典
+      if (fs.existsSync(path.join(dist, 'en', 'index.html'))) {
+        const enHome = fs.readFileSync(path.join(dist, 'en', 'index.html'), 'utf8');
+        assert(enHome.includes('Latest posts') || enHome.includes('Search posts'), '英文首页文案未切到 en');
+      }
+
+      // 前端脚本：三套主题的 search.js 均支持分片与 i18n，构建产物里已复制
+      for (const name of ['default', 'docs', 'butterfly']) {
+        const src = fs.readFileSync(path.join(__dirname, '..', 'themes', name, 'assets', 'search.js'), 'utf8');
+        assert(src.includes('fetchShards') && src.includes('__XFM_I18N__') && src.includes('msg('), `${name}/assets/search.js 缺分片或 i18n 支持`);
+      }
+      const ux = fs.readFileSync(path.join(dist, 'assets', 'ux.js'), 'utf8');
+      assert(/I18N\['copy\.done'\]|__XFM_I18N__/.test(ux), 'ux.js 复制按钮文案未接 i18n');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+}
+
 (async () => {
   const t0 = performance.now();
   await testMarkdown();
@@ -3402,6 +3996,7 @@ async function testSafety() {
   await testExtras();
   await testDeploy();
   await testSafety();
+  await testTooling();
   const ms = (performance.now() - t0).toFixed(0);
 
   console.log(`\n${passed} 通过，${failed} 失败（${ms}ms）\n`);

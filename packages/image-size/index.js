@@ -85,7 +85,7 @@ module.exports = (site) => {
 
   return {
     name: 'image-size',
-
+    apiVersion: 1,
     transformHtml(html, ctx) {
       if (!html || !html.includes('<img')) return html;
       if (!inDev && site.mode !== 'production') return html;

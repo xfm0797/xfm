@@ -28,13 +28,6 @@
  * 模板里放 `<div data-xfm-share></div>` 可自定位置，插件只补脚本不重复建容器。
  * 分享出去的是完整地址，站点要配 site.url；没配也能跑，但构建日志会提醒一次。
  */
-const esc = (s) =>
-  String(s == null ? '' : s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-
 /** JSON → 安全的脚本字面量 */
 const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
 
@@ -100,6 +93,7 @@ const COPY_SCRIPT = `<script>
 </script>`;
 
 module.exports = (site) => {
+  const esc = site.helpers.escapeHtml;
   const c = site.config.share || {};
   const inDev = c.dev === true;
   const title = c.title === undefined ? '分享' : String(c.title);
@@ -128,7 +122,7 @@ module.exports = (site) => {
 
   if (!names.length) {
     warn(`[xfm-plugin-share] 没有可用的分享网络（${wanted.join(', ')}），可选：${Object.keys(NETWORKS).join(' / ')}`);
-    return { name: 'share', extendContext(x) { return x; }, transformHtml(h) { return h; } };
+    return { name: 'share', apiVersion: 1, extendContext(x) { return x; }, transformHtml(h) { return h; } };
   }
   if (unknown.length) {
     warn(`[xfm-plugin-share] 未知的分享网络已跳过：${unknown.join(', ')}，可选：${Object.keys(NETWORKS).join(' / ')}`);
@@ -136,6 +130,7 @@ module.exports = (site) => {
 
   return {
     name: 'share',
+    apiVersion: 1,
 
     /** 模板可用：{% if site.share %}<div data-xfm-share></div>{% endif %} */
     extendContext(ctx) {

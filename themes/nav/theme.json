@@ -1,0 +1,19 @@
+{
+  "name": "nav",
+  "capabilities": {
+    "listing": false,
+    "langListing": false,
+    "taxonomy": false,
+    "archives": false,
+    "collections": false,
+    "toc": false,
+    "search": false,
+    "darkMode": true
+  },
+  "layouts": {
+    "index": "index.html",
+    "post": "post.html",
+    "page": "page.html",
+    "submit": "submit.html"
+  }
+}

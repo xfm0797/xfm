@@ -66,7 +66,7 @@ module.exports = (site) => {
 
   return {
     name: 'mermaid',
-
+    apiVersion: 1,
     transformHtml(html, ctx) {
       if (!html) return html;
       const page = (ctx && ctx.page) || null;

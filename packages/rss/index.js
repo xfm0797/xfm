@@ -6,13 +6,14 @@
  * 生成 feed.xml（RSS 2.0）。取最近 N 篇带日期的文章。
  */
 module.exports = (site) => {
-  const { absoluteUrl } = site.helpers;
+  const { absoluteUrl, escapeHtml: esc } = site.helpers;
   // 配置既支持顶层 rss: { limit }（与 search/comments 等插件一致），也兼容旧的 site.rss
   const topCfg = site.config.rss || {};
   const siteCfg = (site.config.site && site.config.site.rss) || {};
   const limit = Number(topCfg.limit || siteCfg.limit) || 20;
   return {
     name: 'rss',
+    apiVersion: 1,
 
     afterBuild(site) {
       const cfg = site.config.site || {};
@@ -77,8 +78,4 @@ function lastContentDate(site) {
     if (Number.isFinite(t) && t > latest) latest = t;
   }
   return latest ? new Date(latest) : null;
-}
-
-function esc(s) {
-  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
 }

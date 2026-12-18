@@ -8,9 +8,10 @@
  */
 module.exports = (site) => ({
   name: 'sitemap',
+  apiVersion: 1,
 
   afterBuild(site) {
-    const { absoluteUrl } = site.helpers;
+    const { absoluteUrl, escapeHtml: esc } = site.helpers;
     const siteConfig = site.config.site || {};
     const pages = site.documents.filter((p) => p.data.sitemap !== false);
 
@@ -41,7 +42,3 @@ module.exports = (site) => ({
     ];
   },
 });
-
-function esc(s) {
-  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
-}

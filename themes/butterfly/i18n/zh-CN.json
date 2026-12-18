@@ -1,0 +1,85 @@
+{
+  "nav": {
+    "search": "搜索",
+    "searchAria": "搜索文章",
+    "searchTitle": "搜索（Ctrl+K）",
+    "themeToggle": "切换主题",
+    "themeToggleTitle": "切换深浅色",
+    "menuOpen": "打开菜单",
+    "backTop": "回到顶部"
+  },
+  "footer": {
+    "powered": "由 <a href=\"https://github.com/xfm0797/xfm\">xfm</a> 构建 · 纯静态 · 零 JS 依赖"
+  },
+  "pager": {
+    "label": "分页"
+  },
+  "toc": {
+    "label": "目录",
+    "title": "文章目录"
+  },
+  "unit": {},
+  "index": {
+    "scrollDown": "向下滚动"
+  },
+  "archive": {
+    "count": "{n} 篇",
+    "empty": "还没有文章，运行 <code>xfm new 我的第一篇文章</code> 开始写作。"
+  },
+  "categories": {
+    "count": "{n} 篇",
+    "latest": "最新 · {title}",
+    "empty": "还没有分类。在文章 front-matter 里加一行 <code>category: 技术</code> 即可。"
+  },
+  "collection": {
+    "empty": "暂无内容"
+  },
+  "taxonomy": {
+    "empty": "暂无内容"
+  },
+  "empty": {
+    "posts": "还没有文章，运行 <code>xfm new 我的第一篇文章</code> 开始写作。"
+  },
+  "post": {
+    "updated": "更新于 {date}",
+    "minutesRead": "{n} 分钟阅读",
+    "author": "本文作者：{author}",
+    "link": "本文链接：{url}",
+    "copyright": "版权声明：转载请注明出处。",
+    "adjacentLabel": "上下篇",
+    "prev": "← 上一篇",
+    "next": "下一篇 →",
+    "related": "相关推荐"
+  },
+  "sidebar": {
+    "articles": "文章",
+    "categories": "分类",
+    "tags": "标签",
+    "rss": "RSS 订阅",
+    "categoriesTitle": "分类",
+    "allCategories": "全部分类 →",
+    "tagsTitle": "标签",
+    "recentTitle": "最新文章",
+    "archivesTitle": "归档",
+    "archivesSummary": "共 {count} 篇文章，按时间线整理。",
+    "browseArchives": "浏览归档 →"
+  },
+  "ui": {
+    "search": {
+      "label": "站内搜索",
+      "placeholder": "搜索文章…（Esc 关闭）",
+      "hint": "↑↓ 选择 · ↵ 打开",
+      "loading": "正在读取索引…",
+      "loadingShards": "正在读取索引 {done}/{total}…",
+      "error": "索引没找到：先在 config.plugins 里启用 <code>search</code> 再构建。",
+      "empty": "没有匹配的文章。",
+      "results": "{n} 条结果",
+      "recent": "最近 {n} 篇"
+    },
+    "copy": {
+      "label": "复制",
+      "aria": "复制代码",
+      "done": "已复制"
+    }
+  }
+}

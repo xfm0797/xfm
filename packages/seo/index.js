@@ -22,13 +22,6 @@
  * 配置：
  *   seo: { image: '/og.png', twitter: '@handle', jsonLd: true }
  */
-const esc = (s) =>
-  String(s == null ? '' : s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-
 /** 本地日历日 → ISO 8601（补零点，避免不同运行环境解析出前一天） */
 function isoDate(day) {
   if (!day) return '';
@@ -43,16 +36,16 @@ function ogLocale(lang) {
 }
 
 module.exports = (site) => {
-  const { absoluteUrl } = site.helpers;
+  const { absoluteUrl, escapeHtml: esc, imageUrl } = site.helpers;
   const cfg = site.config.seo || {};
   const siteConf = site.config.site || {};
   const siteName = siteConf.title || '';
   const lang = siteConf.lang || 'zh-CN';
-  const defaultImage = cfg.image ? absoluteUrl(siteConf, cfg.image) : '';
   const twitter = cfg.twitter || '';
 
   return {
     name: 'seo',
+    apiVersion: 1,
 
     transformHtml(html, ctx) {
       const page = (ctx && ctx.page) || null;
@@ -83,7 +76,7 @@ module.exports = (site) => {
 
       let image = '';
       const rawImage = data.image || cfg.image;
-      if (rawImage) image = /^https?:\/\//i.test(rawImage) ? rawImage : absoluteUrl(siteConf, rawImage);
+      if (rawImage) image = imageUrl(rawImage, siteConf);
 
       const out = [];
 

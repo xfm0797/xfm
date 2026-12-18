@@ -73,7 +73,7 @@ module.exports = (site) => {
 
   return {
     name: 'deadlinks',
-
+    apiVersion: 1,
     async afterBuild(site) {
       if (site.mode !== 'production' && !cfg.dev) return [];
 

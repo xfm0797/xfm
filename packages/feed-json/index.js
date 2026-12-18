@@ -24,6 +24,7 @@ module.exports = (site) => {
   return {
     name: 'feed-json',
 
+    apiVersion: 1,
     afterBuild(site) {
       const siteConf = site.config.site || {};
       const posts = (site.documents || [])

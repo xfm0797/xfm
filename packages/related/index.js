@@ -22,22 +22,15 @@
  */
 const MAX_TAGS = 200; // 单个标签下最多考察这么多篇（避免"随笔"这类大标签淹没结果）
 
-/** 本地日历日（与站内其他日期展示保持一致，不走 toISOString 以免跨时区偏一天） */
-function localDay(d) {
-  if (!d) return '';
-  const t = d instanceof Date ? d : new Date(d);
-  if (Number.isNaN(t.getTime())) return '';
-  const p = (n) => String(n).padStart(2, '0');
-  return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}`;
-}
-
 module.exports = (site) => {
+  const { localDay } = site.helpers;
   const cfg = site.config.related || {};
   const limit = Math.max(1, Number(cfg.limit) || 3);
   const minScore = Number(cfg.minScore) || 2;
 
   return {
     name: 'related',
+    apiVersion: 1,
 
     // 相关文章是 afterCollect 注入的跨页数据：别的文章改标签会改变本页推荐，
     // 必须参与页面缓存哈希，否则增量构建会留下旧的相关推荐。

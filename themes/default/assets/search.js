@@ -1,6 +1,8 @@
 /*!
  * search.js — 站内搜索面板（Ctrl/⌘+K）
  * 索引由 xfm 的 search 插件在构建时生成（search.json），这里只做拉取与筛选。
+ * 文案来自主题 i18n（window.__XFM_I18N__，由 base.html 注入），缺失时回退中文默认值。
+ * 索引分片（search.json 为清单时按顺序拉取 search-0.json、search-1.json…）。
  * 无依赖；没有 [data-search-open] 按钮或索引 404 时安静退出。
  */
 (function () {
@@ -8,6 +10,15 @@
 
   var triggers = document.querySelectorAll('[data-search-open]');
   if (!triggers.length) return;
+
+  var I18N = window.__XFM_I18N__ && typeof window.__XFM_I18N__ === 'object' ? window.__XFM_I18N__ : {};
+  function msg(key, vars, fallback) {
+    var s = typeof I18N[key] === 'string' ? I18N[key] : fallback || key;
+    if (vars) {
+      s = s.replace(/\{(\w+)\}/g, function (m, k) { return vars[k] != null ? vars[k] : m; });
+    }
+    return s;
+  }
 
   // 用脚本自身地址推导索引位置：不管部署在根路径还是 /repo/ 子路径都对
   var self = document.currentScript || (function () {
@@ -51,14 +62,14 @@
     panel = el('div', 'xfm-search');
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-modal', 'true');
-    panel.setAttribute('aria-label', '站内搜索');
+    panel.setAttribute('aria-label', msg('search.label', null, '站内搜索'));
     panel.innerHTML =
       '<div class="xfm-search-box">' +
-      '<input class="xfm-search-input" type="search" placeholder="搜索文章…（Esc 关闭）" autocomplete="off" spellcheck="false">' +
+      '<input class="xfm-search-input" type="search" placeholder="' + esc(msg('search.placeholder', null, '搜索文章…（Esc 关闭）')) + '" autocomplete="off" spellcheck="false">' +
       '<kbd class="xfm-search-kbd">Esc</kbd>' +
       '</div>' +
       '<div class="xfm-search-list" role="listbox"></div>' +
-      '<div class="xfm-search-foot"><span class="xfm-search-hint">↑↓ 选择 · ↵ 打开</span><span class="xfm-search-count"></span></div>';
+      '<div class="xfm-search-foot"><span class="xfm-search-hint">' + esc(msg('search.hint', null, '↑↓ 选择 · ↵ 打开')) + '</span><span class="xfm-search-count"></span></div>';
     document.body.appendChild(panel);
     input = panel.querySelector('.xfm-search-input');
     list = panel.querySelector('.xfm-search-list');
@@ -86,19 +97,44 @@
     document.documentElement.classList.remove('xfm-no-scroll');
   }
 
+  /** 拉取分片清单里的所有分片（顺序拉取，期间在列表区显示进度） */
+  function fetchShards(shards) {
+    var dir = indexPath.replace(/[^/]*$/, '');
+    var items = [];
+    return shards.reduce(function (chain, file, idx) {
+      return chain.then(function () {
+        if (idx > 0) {
+          list.innerHTML = '<p class="xfm-search-empty">' +
+            esc(msg('search.loadingShards', { done: idx + 1, total: shards.length }, '正在读取索引 {done}/{total}…')) + '</p>';
+        }
+        return fetch(dir + file, { credentials: 'same-origin' })
+          .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+          .then(function (part) { items = items.concat((part && part.items) || []); });
+      });
+    }, Promise.resolve()).then(function () { return items; });
+  }
+
   function load() {
     state.loading = true;
-    list.innerHTML = '<p class="xfm-search-empty">正在读取索引…</p>';
+    list.innerHTML = '<p class="xfm-search-empty">' + esc(msg('search.loading', null, '正在读取索引…')) + '</p>';
     fetch(indexPath, { credentials: 'same-origin' })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (data) {
-        state.items = (data && data.items) || [];
+        // 单文件（≤ shardSize）：items 内联；清单模式：按 shards 逐个拉取
+        if (data && Array.isArray(data.items)) return data.items;
+        var shards = data && Array.isArray(data.shards) ? data.shards : [];
+        if (!shards.length) return [];
+        return fetchShards(shards);
+      })
+      .then(function (items) {
+        state.items = items || [];
         state.loading = false;
         run(input.value);
       })
       .catch(function () {
         state.loading = false;
-        list.innerHTML = '<p class="xfm-search-empty">索引没找到：先在 config.plugins 里启用 <code>search</code> 再构建。</p>';
+        list.innerHTML = '<p class="xfm-search-empty">' +
+          msg('search.error', null, '索引没找到：先在 config.plugins 里启用 <code>search</code> 再构建。') + '</p>';
       });
   }
 
@@ -148,7 +184,7 @@
     state.active = results.length ? 0 : -1;
 
     if (!results.length) {
-      list.innerHTML = '<p class="xfm-search-empty">没有匹配的文章。</p>';
+      list.innerHTML = '<p class="xfm-search-empty">' + esc(msg('search.empty', null, '没有匹配的文章。')) + '</p>';
     } else {
       list.innerHTML = results
         .map(function (it, i) {
@@ -164,8 +200,8 @@
     }
 
     panel.querySelector('.xfm-search-count').textContent = terms.length
-      ? results.length + ' 条结果'
-      : '最近 ' + results.length + ' 篇';
+      ? msg('search.results', { n: results.length }, '{n} 条结果')
+      : msg('search.recent', { n: results.length }, '最近 {n} 篇');
   }
 
   function move(delta) {

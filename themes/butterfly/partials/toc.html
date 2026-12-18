@@ -1,6 +1,6 @@
 {% if headings and headings.length %}
-<nav class="toc" aria-label="目录">
-  <div class="toc-title">文章目录</div>
+<nav class="toc" aria-label="{{ t('toc.label') }}">
+  <div class="toc-title">{{ t('toc.title') }}</div>
   <ul>
     {% for h in headings %}<li class="toc-h{{ h.level }}"><a href="#{{ h.id }}">{{ h.text }}</a></li>
     {% endfor %}

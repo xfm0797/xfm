@@ -15,7 +15,7 @@ module.exports = (site) => {
 
   return {
     name: 'search',
-
+    apiVersion: 1,
     /** 让模板知道要不要引入搜索脚本、索引在哪个地址 */
     extendContext(siteContext) {
       const cfg = site.config.site || {};
@@ -63,7 +63,46 @@ module.exports = (site) => {
         items,
       };
 
-      return [{ path: file, contents: JSON.stringify(payload) }];
+      // 分片：大站点把正文拆成多个文件，前端按需顺序拉取；
+      // 小站（≤ shardSize）保持单文件结构不变，旧版 search.js 也能直接用
+      const rawShard = conf.shardSize;
+      const shardSize =
+        rawShard === false || rawShard === 0
+          ? 0
+          : Number(rawShard) > 0 && Number.isFinite(Number(rawShard))
+            ? Math.floor(Number(rawShard))
+            : 200;
+      if (!shardSize || items.length <= shardSize) {
+        return [{ path: file, contents: JSON.stringify(payload) }];
+      }
+
+      const dir = file.includes('/') ? file.slice(0, file.lastIndexOf('/') + 1) : '';
+      const stem = file.slice(dir.length).replace(/\.json$/i, '') || 'search';
+      const files = [];
+      const shards = [];
+      for (let i = 0, n = 0; i < items.length; i += shardSize, n++) {
+        const name = `${stem}-${n}.json`;
+        const part = items.slice(i, i + shardSize);
+        files.push({
+          path: dir + name,
+          contents: JSON.stringify({
+            version: 1,
+            generated: payload.generated,
+            count: items.length,
+            index: n,
+            items: part,
+          }),
+        });
+        shards.push(name);
+      }
+      const manifest = {
+        version: 2, // 2 = 清单模式：items 在 shards 指向的分片文件里
+        generated: payload.generated,
+        count: items.length,
+        shardSize,
+        shards,
+      };
+      return [{ path: file, contents: JSON.stringify(manifest) }, ...files];
     },
   };
 };

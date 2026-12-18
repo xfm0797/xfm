@@ -9,7 +9,7 @@
  */
 module.exports = (site) => ({
   name: 'reading-stats',
-
+  apiVersion: 1,
   extendContext(ctx) {
     let words = 0;
     for (const p of ctx.pages) {

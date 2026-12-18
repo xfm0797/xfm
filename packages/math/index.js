@@ -242,6 +242,7 @@ module.exports = (site) => {
   return {
     name: 'math',
 
+    apiVersion: 1,
     markdown(raw) {
       if (!raw) return raw;
       if (raw.indexOf('$') === -1 && raw.indexOf('\\(') === -1 && raw.indexOf('\\[') === -1) return raw;

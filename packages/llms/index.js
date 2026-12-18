@@ -36,7 +36,7 @@ module.exports = (site) => {
 
   return {
     name: 'llms',
-
+    apiVersion: 1,
     afterBuild(site) {
       const all = (site.documents || []).filter(
         (p) => p.data && p.data.llms !== false && p.url !== '/' && p.date && p.data.type !== 'page'

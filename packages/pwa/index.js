@@ -31,13 +31,6 @@
  *
  * 注意：Service Worker 只在 https 或 localhost 下生效；构建产物直接用 file:// 打开时无效。
  */
-const esc = (s) =>
-  String(s == null ? '' : s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-
 /** 稳定短 hash（缓存版本号用，不用加密级） */
 function shortHash(s) {
   let h = 5381;
@@ -49,7 +42,7 @@ function shortHash(s) {
 const PRECACHE_EXT = /\.(css|js|mjs|woff2?|ttf|otf|eot|png|jpe?g|gif|svg|webp|avif|ico)$/i;
 
 module.exports = (site) => {
-  const { withBase, normalizeBase } = site.helpers;
+  const { withBase, normalizeBase, escapeHtml: esc } = site.helpers;
   const cfg = site.config.pwa || {};
   const siteConf = site.config.site || {};
   const base = normalizeBase(siteConf.base);
@@ -194,6 +187,7 @@ self.addEventListener('fetch', (e) => {
 
   return {
     name: 'pwa',
+    apiVersion: 1,
 
     transformHtml(html, ctx) {
       if (!inDev && site.mode !== 'production') return html;

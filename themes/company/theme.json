@@ -1,0 +1,21 @@
+{
+  "name": "company",
+  "capabilities": {
+    "listing": true,
+    "langListing": false,
+    "taxonomy": true,
+    "archives": false,
+    "collections": true,
+    "toc": false,
+    "search": false,
+    "darkMode": false
+  },
+  "layouts": {
+    "index": "index.html",
+    "post": "post.html",
+    "page": "page.html",
+    "contact": "contact.html",
+    "tags": "taxonomy.html",
+    "collection": "collection.html"
+  }
+}

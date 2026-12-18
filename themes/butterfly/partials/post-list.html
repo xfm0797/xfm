@@ -7,12 +7,12 @@
     <a class="card-title" href="{{ post.url }}">{{ post.title }}</a>
     {% if post.desc %}<p class="card-desc">{{ post.desc }}</p>{% endif %}
     <div class="card-meta-bottom">
-      {% if post.readTime %}<span class="dim">{{ post.readTime }} 分钟阅读</span>{% endif %}
-      {% for t in post.tags %}<a class="tag" href="/tags/{{ t }}/"># {{ t }}</a>{% endfor %}
+      {% if post.readTime %}<span class="dim">{{ t('post.minutesRead', { n: post.readTime }) }}</span>{% endif %}
+      {% for tag in post.tags %}<a class="tag" href="/tags/{{ tag }}/"># {{ tag }}</a>{% endfor %}
     </div>
   </div>
   <a class="card-cover" href="{{ post.url }}" tabindex="-1" aria-hidden="true">
     {% if post.data.cover %}<img src="{{ post.data.cover }}" alt="" loading="lazy">{% else %}<img class="cover-default" src="{{ site.assets }}cover-default.svg" alt="" loading="lazy">{% endif %}
   </a>
-</article>{% else %}<p class="empty">还没有文章，运行 <code>xfm new 我的第一篇文章</code> 开始写作。</p>
+</article>{% else %}<p class="empty">{{ t('empty.posts') | safe }}</p>
 {% endfor %}

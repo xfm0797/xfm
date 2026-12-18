@@ -9,6 +9,7 @@
  * xfm create     交互式/非交互式创建站点脚手架
  * xfm clean      清理缓存与产物
  * xfm info       查看配置与主题信息
+ * xfm doctor     体检：Node / 配置 / base / 主题 / 插件 / 站内死链
  * xfm deploy     构建并部署（git 远程分支 / 本地目录）
  */
 
@@ -335,6 +336,49 @@ async function cmdInfo(args) {
 }
 
 /* ------------------------------------------------------------------ */
+/* doctor                                                              */
+/* ------------------------------------------------------------------ */
+
+/** 中英文混排的标题按显示宽度补空格（中文占 2 列） */
+function padTitle(s, width) {
+  const w = [...s].reduce((n, ch) => n + (/[\u2e80-\u9fff\uff00-\uffef]/.test(ch) ? 2 : 1), 0);
+  return s + ' '.repeat(Math.max(0, width - w));
+}
+
+async function cmdDoctor(args) {
+  const root = path.resolve(args._[0] || process.cwd());
+  const { runDoctor } = require('../lib/cli/doctor');
+  const links = !(truthy(args['no-links']) || args.links === 'false');
+  const report = await runDoctor(root, { links });
+
+  if (truthy(args.json)) {
+    console.log(JSON.stringify(report, null, 2));
+    if (!report.ok) process.exitCode = 1;
+    return report;
+  }
+
+  console.log(`\n${logo} ${paint(C.dim, 'doctor')}  ${paint(C.dim, root)}\n`);
+  const icons = { ok: paint(C.green, '✓'), warn: paint(C.yellow, '!'), error: paint(C.red, '✗') };
+  const counts = { ok: 0, warn: 0, error: 0 };
+  for (const c of report.checks) {
+    counts[c.level] = (counts[c.level] || 0) + 1;
+    console.log(`  ${icons[c.level] || '?'} ${padTitle(c.title, 10)}  ${c.level === 'error' ? paint(C.red, c.message) : c.level === 'warn' ? paint(C.yellow, c.message) : c.message}`);
+    for (const line of c.detail || []) console.log(`      ${paint(C.dim, line)}`);
+  }
+  const summary = [
+    `${counts.ok} 项通过`,
+    counts.warn ? `${counts.warn} 项警告` : '',
+    counts.error ? `${counts.error} 项错误` : '',
+  ].filter(Boolean).join('，');
+  const tail = `xfm v${report.coreVersion}${report.pages ? ` · ${report.pages} 个页面` : ''}${links ? '' : ' · 已跳过链接检查'}`;
+  console.log(`\n  ${report.ok ? paint(C.green, '体检通过') : paint(C.red, '体检未通过')}：${summary}  ${paint(C.dim, `(${tail})`)}`);
+  if (!report.ok) console.log(paint(C.dim, '  按上面的提示修复后重新运行 xfm doctor\n'));
+  else console.log('');
+  if (!report.ok) process.exitCode = 1;
+  return report;
+}
+
+/* ------------------------------------------------------------------ */
 /* create（脚手架）                                                     */
 /* ------------------------------------------------------------------ */
 
@@ -377,7 +421,7 @@ async function cmdDeploy(args) {
   console.log('');
 }
 
-const COMMANDS = { build: cmdBuild, dev: cmdDev, new: cmdNew, clean: cmdClean, info: cmdInfo, create: cmdCreate, deploy: cmdDeploy, help };
+const COMMANDS = { build: cmdBuild, dev: cmdDev, new: cmdNew, clean: cmdClean, info: cmdInfo, doctor: cmdDoctor, create: cmdCreate, deploy: cmdDeploy, help };
 
 // 别名：来自 Hexo 的使用习惯（hexo init / hexo generate / hexo server），
 // 让 npx xfm init 这类最自然的手势直接生效，而不是丢一份帮助就退出。
@@ -479,6 +523,7 @@ ${paint(C.bold, '命令')}
   create [目录]        创建新站点（--template=blog|docs）
   clean [目录]         清理 dist 与增量缓存
   info [目录]          查看站点配置
+  doctor [目录]        体检：Node / 配置 / base / 主题 / 插件 / 站内死链
   deploy [目录]        构建并部署：git 推远程分支 / local 同步本地目录
 
 ${paint(C.bold, '别名')}
@@ -500,6 +545,8 @@ ${paint(C.bold, '选项')}
   --force              new 时覆盖同名文件，而不是自动编号
   --no-build           deploy 跳过构建，直接部署现有 dist
   --dry-run            deploy 跳过构建，只打印计划，不做任何改动
+  --json               doctor 输出 JSON 报告（供 CI / 脚本消费）
+  --no-links           doctor 跳过渲染与站内死链检查（只做静态检查，更快）
   --force              deploy 确认强推 main / master / trunk 等源码分支
   --message=txt        deploy 的 git 提交信息（默认 xfm deploy + 当前时间）
   --keep               deploy local 模式保留目标目录里的多余文件

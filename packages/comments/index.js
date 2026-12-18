@@ -44,18 +44,11 @@
  * 页面级：front-matter 写 comments: false 关闭单页评论，comments: true 在独立页面强制开启；
  * 模板里放 `<div data-xfm-comments></div>` 可自定位置，插件只补脚本不重复建容器。
  */
-const esc = (s) =>
-  String(s == null ? '' : s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-
 /** JSON → 安全的脚本字面量（内容里的 </script> 不会提前闭合） */
 const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
 
-/** 对象 → HTML 属性串；true 渲染成裸属性，false / 空值跳过 */
-function attrs(map) {
+/** 对象 → HTML 属性串；true 渲染成裸属性，false / 空值跳过（esc 由 site.helpers.escapeHtml 传入） */
+function attrs(map, esc) {
   return Object.entries(map)
     .filter(([, v]) => v !== undefined && v !== null && v !== false && v !== '')
     .map(([k, v]) => (v === true ? ` ${k}` : ` ${k}="${esc(v)}"`))
@@ -84,7 +77,7 @@ const GISCUS_THEMES = /^(?:light|dark|dark_dimmed|dark_high_contrast|preferred_c
 const PROVIDERS = {
   giscus: {
     needs: ['repo', 'repoId'],
-    build(c) {
+    build(c, ctx, esc) {
       return {
         container: '<div class="giscus" data-xfm-comments></div>',
         scripts:
@@ -103,7 +96,7 @@ const PROVIDERS = {
             'data-lang': c.lang || 'zh-CN',
             crossorigin: 'anonymous',
             async: true,
-          }) +
+          }, esc) +
           '></script>' +
           themeSync('https://giscus.app'),
       };
@@ -112,7 +105,7 @@ const PROVIDERS = {
 
   beaudar: {
     needs: ['repo', 'repoId'],
-    build(c) {
+    build(c, ctx, esc) {
       return {
         container: '<div class="giscus" data-xfm-comments></div>',
         scripts:
@@ -127,7 +120,7 @@ const PROVIDERS = {
             'data-lang': c.lang || 'zh-CN',
             crossorigin: 'anonymous',
             async: true,
-          }) +
+          }, esc) +
           '></script>' +
           themeSync('https://beaudar.lipk.org'),
       };
@@ -136,7 +129,7 @@ const PROVIDERS = {
 
   utterances: {
     needs: ['repo'],
-    build(c) {
+    build(c, ctx, esc) {
       return {
         container: '<div class="utterances" data-xfm-comments></div>',
         scripts:
@@ -148,7 +141,7 @@ const PROVIDERS = {
             theme: c.theme || 'preferred-color-scheme',
             crossorigin: 'anonymous',
             async: true,
-          }) +
+          }, esc) +
           '></script>',
       };
     },
@@ -282,7 +275,7 @@ const PROVIDERS = {
 
   cusdis: {
     needs: ['appId'],
-    build(c, ctx) {
+    build(c, ctx, esc) {
       const host = String(c.host || 'https://cusdis.com').replace(/\/+$/, '');
       return {
         container:
@@ -295,7 +288,7 @@ const PROVIDERS = {
             'data-page-url': ctx.url,
             'data-page-title': ctx.title,
             'data-theme': c.dark === false ? 'light' : 'auto',
-          }) +
+          }, esc) +
           '></div>',
         scripts: `<script async defer src="${esc(host)}/js/cusdis.es.js"></script>`,
       };
@@ -307,6 +300,7 @@ const PROVIDERS = {
 const ALIASES = { github: 'giscus', comments: 'giscus' };
 
 module.exports = (site) => {
+  const esc = site.helpers.escapeHtml;
   const c = site.config.comments || {};
   const raw = String(c.provider || 'giscus').toLowerCase();
   const provider = ALIASES[raw] || raw;
@@ -326,6 +320,7 @@ module.exports = (site) => {
 
   return {
     name: 'comments',
+    apiVersion: 1,
 
     /** 模板可用：{% if site.comments %}<div data-xfm-comments></div>{% endif %} */
     extendContext(ctx) {
@@ -363,7 +358,7 @@ module.exports = (site) => {
             : path;
       const url = site.helpers.absoluteUrl(site.config.site, page.url);
 
-      const snippet = def.build(c, { key, url, title: page.title || '' });
+      const snippet = def.build(c, { key, url, title: page.title || '' }, esc);
       const section =
         `<section class="comments" data-comments-provider="${provider}" style="margin-top:3rem;padding-top:2rem;border-top:1px solid var(--border,#e6e6e6)">` +
         (title ? `<h2 style="font-size:1.15rem;margin:0 0 1rem">${esc(title)}</h2>` : '') +

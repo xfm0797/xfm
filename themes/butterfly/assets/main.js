@@ -110,6 +110,11 @@
 
   /* ---------- 代码块：标记语言 + 复制按钮 ---------- */
   var prose = document.querySelector('.prose');
+  // 文案来自主题 i18n（base.html 注入 window.__XFM_I18N__），缺失时回退中文
+  var I18N = window.__XFM_I18N__ && typeof window.__XFM_I18N__ === 'object' ? window.__XFM_I18N__ : {};
+  var COPY_LABEL = I18N['copy.label'] || '复制';
+  var COPY_ARIA = I18N['copy.aria'] || '复制代码';
+  var COPY_DONE = I18N['copy.done'] || '已复制';
   (function () {
     var blocks = document.querySelectorAll('.prose pre');
     for (var i = 0; i < blocks.length; i++) {
@@ -123,14 +128,14 @@
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'code-copy';
-        btn.textContent = '复制';
-        btn.setAttribute('aria-label', '复制代码');
+        btn.textContent = COPY_LABEL;
+        btn.setAttribute('aria-label', COPY_ARIA);
         btn.addEventListener('click', function () {
           var text = (pre.querySelector('code') || pre).textContent || '';
           var done = function () {
-            btn.textContent = '已复制';
+            btn.textContent = COPY_DONE;
             btn.classList.add('is-done');
-            setTimeout(function () { btn.textContent = '复制'; btn.classList.remove('is-done'); }, 1400);
+            setTimeout(function () { btn.textContent = COPY_LABEL; btn.classList.remove('is-done'); }, 1400);
           };
           function fallback() {
             var ta = document.createElement('textarea');

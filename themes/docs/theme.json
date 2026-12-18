@@ -1,0 +1,21 @@
+{
+  "name": "docs",
+  "capabilities": {
+    "listing": false,
+    "langListing": false,
+    "taxonomy": true,
+    "archives": false,
+    "collections": true,
+    "toc": true,
+    "search": true,
+    "darkMode": true,
+    "i18n": ["zh-CN", "en"]
+  },
+  "layouts": {
+    "index": "index.html",
+    "post": "post.html",
+    "page": "page.html",
+    "tags": "taxonomy.html",
+    "collection": "collection.html"
+  }
+}
