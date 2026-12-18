@@ -9,6 +9,14 @@ to `0.5.0`; the cycle repeats (`0.5.1` … `0.5.99` → `0.6.0`).
 
 ## [Unreleased]
 
+### Changed
+
+- **Official website and documentation unified at [xfm.loc.cc](https://xfm.loc.cc/)** — the old manual host
+  `doc.lovou.pw/docs/xfmpress/` is gone. `package.json` `homepage`, the `docs` badge and chapter table in
+  `README.md` / `README_CN.md`, the manual links in `INSTALL.md` / `INSTALL_CN.md`, and the README generated
+  by `xfm create` now all point to the website; chapter links target the corresponding tutorial posts (English
+  README uses the `/en/` versions).
+
 ## [0.4.27] - 2026-12-18
 
 ### Added

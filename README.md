@@ -5,7 +5,7 @@
 [![node](https://img.shields.io/node/v/xfmpress?style=flat-square)](https://nodejs.org)
 [![license](https://img.shields.io/npm/l/xfmpress?style=flat-square)](./LICENSE)
 [![dependencies](https://img.shields.io/badge/dependencies-0-brightgreen?style=flat-square)](package.json)
-[![docs](https://img.shields.io/badge/docs-doc.lovou.pw-4f46e5?style=flat-square)](https://doc.lovou.pw/docs/xfmpress/)
+[![docs](https://img.shields.io/badge/docs-xfm.loc.cc-4f46e5?style=flat-square)](https://xfm.loc.cc/)
 
 **A zero-dependency static site generator for Node.js.** Zero runtime dependencies, multi-threaded rendering, Nunjucks-style templates, drop-in themes and plugins.
 
@@ -26,24 +26,25 @@ xfm build            # production build
 > All three install methods, permission troubleshooting and the FAQ live in **[INSTALL.md](./INSTALL.md)**.
 > Plugins are **not** bundled: install what you need in the site (`npm i -D xfm-plugin-rss`) — see [Plugins](#plugins).
 
-## Documentation
+## Official website & documentation
 
-The full manual lives at **[doc.lovou.pw/docs/xfmpress](https://doc.lovou.pw/docs/xfmpress/)** and is the
-reference for every config field, hook and CLI flag. This README is the quick tour; when the two
-disagree, the manual wins.
+The official website **[xfm.loc.cc](https://xfm.loc.cc/)** is where the documentation lives: the xfmpress
+tutorials (install, CLI, configuration, content, templates, themes, plugins, deploy), a release note for
+every version, and dedicated articles for each official theme and plugin. It is the reference for every
+config field, hook and CLI flag. This README is the quick tour; when the two disagree, the website wins.
 
 | Chapter | What it covers | Read it when |
 | --- | --- | --- |
-| [Install & upgrade](https://doc.lovou.pw/docs/xfmpress/install/) | three install methods, permission troubleshooting, upgrading | first time |
-| [CLI](https://doc.lovou.pw/docs/xfmpress/cli/) | every option of `create` / `dev` / `build` / `new` / `clean` / `info` | daily use |
-| [Configuration](https://doc.lovou.pw/docs/xfmpress/config/) | lookup order and the default of every field | tuning the site |
-| [Content & Markdown](https://doc.lovou.pw/docs/xfmpress/content/) | front-matter, directory conventions, URL rules, extended syntax | writing |
-| [Templates](https://doc.lovou.pw/docs/xfmpress/templates/) | variables, filters, control flow, inheritance, context | editing layouts |
-| [Theme development](https://doc.lovou.pw/docs/xfmpress/theme/) | directory layout, layout and partial responsibilities, bundling assets | building a theme |
-| [Plugins](https://doc.lovou.pw/docs/xfmpress/plugins/) | hook semantics, auto-loading, the official plugins, writing your own | extending |
-| [Build & deploy](https://doc.lovou.pw/docs/xfmpress/deploy/) | incremental cache, sub-paths, GitHub Pages / Netlify / Nginx | shipping |
-| [Architecture](https://doc.lovou.pw/docs/xfmpress/architecture/) | render pipeline, worker pool, cache fingerprints, reading the bench | understanding internals |
-| [Changelog](https://doc.lovou.pw/docs/xfmpress/changelog/) | release history from v0.1.0 onward | evaluating an upgrade |
+| [Install & upgrade](https://xfm.loc.cc/en/2026/11/21/xfmpress-install/) | three install methods, permission troubleshooting, upgrading | first time |
+| [CLI](https://xfm.loc.cc/en/2026/11/21/xfmpress-cli/) | every option of `create` / `dev` / `build` / `new` / `clean` / `info` | daily use |
+| [Configuration](https://xfm.loc.cc/en/2026/11/21/xfmpress-config/) | lookup order and the default of every field | tuning the site |
+| [Content & Markdown](https://xfm.loc.cc/en/2026/11/21/xfmpress-content/) | front-matter, directory conventions, URL rules, extended syntax | writing |
+| [Templates](https://xfm.loc.cc/en/2026/11/21/xfmpress-templates/) | variables, filters, control flow, inheritance, context | editing layouts |
+| [Theme development](https://xfm.loc.cc/en/2026/11/21/xfmpress-theme/) | directory layout, layout and partial responsibilities, bundling assets | building a theme |
+| [Plugins](https://xfm.loc.cc/en/2026/11/21/xfmpress-plugins/) | hook semantics, auto-loading, the official plugins, writing your own | extending |
+| [Build & deploy](https://xfm.loc.cc/en/2026/11/21/xfmpress-deploy/) | incremental cache, sub-paths, GitHub Pages / Netlify / Nginx | shipping |
+| [Architecture](https://xfm.loc.cc/en/series/xfmpress%20source%20notes/) | render pipeline, worker pool, cache fingerprints, reading the bench (18 source notes) | understanding internals |
+| [Changelog](https://xfm.loc.cc/en/categories/changelog/) | one post per release, from v0.1.1 onward | evaluating an upgrade |
 
 ## Performance
 
@@ -121,11 +122,11 @@ npm i -g xfmpress      # then use the xfm command (Node >= 18)
 | `xfm clean` / `xfm info` | Clean output / show config (including the effective `deploy` target) |
 | `xfm doctor [dir]` | Health check: Node version, config, output directory, `base`/`url`, theme and capability manifest, plugins (API / peer versions), content, template variable lint, theme text i18n and dead internal links. `--json` prints structured results, `--no-links` skips link scanning; read-only, exits 1 when anything is an error |
 
-Every flag, exit code and alias: [CLI chapter](https://doc.lovou.pw/docs/xfmpress/cli/).
+Every flag, exit code and alias: [CLI chapter](https://xfm.loc.cc/en/2026/11/21/xfmpress-cli/).
 
 ## Configuration (`xfm.config.mjs`)
 
-> The complete field list with defaults and the config-file lookup order: **[Configuration chapter](https://doc.lovou.pw/docs/xfmpress/config/)**.
+> The complete field list with defaults and the config-file lookup order: **[Configuration chapter](https://xfm.loc.cc/en/2026/11/21/xfmpress-config/)**.
 
 ```js
 export default {
@@ -340,7 +341,7 @@ A plugin that is referenced but not installed fails loudly, with the exact `npm 
 
 ### Official plugins
 
-The plugin manual — hook semantics, load order, every option, and a full authoring guide — is the **[Plugins chapter](https://doc.lovou.pw/docs/xfmpress/plugins/)**.
+The plugin manual — hook semantics, load order, every option, and a full authoring guide — is the **[Plugins chapter](https://xfm.loc.cc/en/2026/11/21/xfmpress-plugins/)**.
 
 **Site output** — feeds, indexes and files crawlers read:
 
@@ -433,7 +434,7 @@ module.exports = (site) => {
 
 ## Theme structure
 
-> Layout and partial responsibilities, asset bundling and a step-by-step theme walkthrough: **[Theme development](https://doc.lovou.pw/docs/xfmpress/theme/)**.
+> Layout and partial responsibilities, asset bundling and a step-by-step theme walkthrough: **[Theme development](https://xfm.loc.cc/en/2026/11/21/xfmpress-theme/)**.
 
 ### Installing themes
 
@@ -503,7 +504,7 @@ xfm/
 
 ## Deployment
 
-> Recipes for GitHub Pages, Netlify, Vercel, Nginx and object storage: **[Build & deploy](https://doc.lovou.pw/docs/xfmpress/deploy/)**.
+> Recipes for GitHub Pages, Netlify, Vercel, Nginx and object storage: **[Build & deploy](https://xfm.loc.cc/en/2026/11/21/xfmpress-deploy/)**.
 
 `xfm build` emits plain static files in `dist/` — Nginx, object storage, Vercel, Netlify and GitHub Pages all work without a runtime.
 

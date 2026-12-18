@@ -5,7 +5,7 @@
 [![node](https://img.shields.io/node/v/xfmpress?style=flat-square)](https://nodejs.org)
 [![license](https://img.shields.io/npm/l/xfmpress?style=flat-square)](./LICENSE)
 [![dependencies](https://img.shields.io/badge/dependencies-0-brightgreen?style=flat-square)](package.json)
-[![docs](https://img.shields.io/badge/docs-doc.lovou.pw-4f46e5?style=flat-square)](https://doc.lovou.pw/docs/xfmpress/)
+[![docs](https://img.shields.io/badge/docs-xfm.loc.cc-4f46e5?style=flat-square)](https://xfm.loc.cc/)
 
 **A zero-dependency static site generator for Node.js.** 极致性能的静态站点生成器 —— 零运行时依赖、多线程渲染、Nunjucks 风格模板、即插即用的主题与插件。
 
@@ -25,22 +25,22 @@ xfm build            # 生产构建
 > 完整的三种安装方式、权限排错与 FAQ 见 **[INSTALL_CN.md](./INSTALL_CN.md)**。
 > 插件**不随内核发布**：站点里 `npm i -D xfm-plugin-rss` 装了就生效，详见 [插件](#插件)。
 
-## 官方文档
+## 官方网站与文档
 
-完整手册在 **[doc.lovou.pw/docs/xfmpress](https://doc.lovou.pw/docs/xfmpress/)**，是所有配置字段、钩子与命令行参数的权威说明。本 README 只是快速纵览，两者不一致时以手册为准。
+官网 **[xfm.loc.cc](https://xfm.loc.cc/)** 就是官方文档所在地：xfmpress 使用教程（安装、命令行、配置、内容、模板、主题、插件、部署）、每个版本的更新日志、官方主题与插件的专门文章都在这里，是所有配置字段、钩子与命令行参数的权威说明。本 README 只是快速纵览，两者不一致时以官网为准。
 
 | 章节 | 内容 | 什么时候看 |
 | --- | --- | --- |
-| [安装与升级](https://doc.lovou.pw/docs/xfmpress/install/) | 三种安装方式、权限排错、升级 | 第一次用 |
-| [命令行](https://doc.lovou.pw/docs/xfmpress/cli/) | `create` / `dev` / `build` / `new` / `clean` / `info` 全部选项 | 日常操作 |
-| [配置](https://doc.lovou.pw/docs/xfmpress/config/) | 配置文件查找顺序与所有字段的默认值 | 调整站点行为 |
-| [内容与 Markdown](https://doc.lovou.pw/docs/xfmpress/content/) | front-matter、目录约定、URL 规则、扩展语法 | 写内容 |
-| [模板语法](https://doc.lovou.pw/docs/xfmpress/templates/) | 变量、过滤器、控制结构、继承、模板上下文 | 改布局 |
-| [主题开发](https://doc.lovou.pw/docs/xfmpress/theme/) | 目录结构、布局与片段的职责、资源打包 | 做主题 |
-| [插件](https://doc.lovou.pw/docs/xfmpress/plugins/) | 钩子语义、自动加载、官方插件清单、自己写插件 | 扩能力 |
-| [构建与部署](https://doc.lovou.pw/docs/xfmpress/deploy/) | 增量缓存、子路径、GitHub Pages / Netlify / Nginx | 上线 |
-| [架构与性能](https://doc.lovou.pw/docs/xfmpress/architecture/) | 渲染管线、worker 池、缓存指纹、bench 读法 | 想搞懂原理 |
-| [版本记录](https://doc.lovou.pw/docs/xfmpress/changelog/) | v0.1.0 以来的版本主线 | 评估升级 |
+| [安装与升级](https://xfm.loc.cc/2026/11/21/xfmpress-install/) | 三种安装方式、权限排错、升级 | 第一次用 |
+| [命令行](https://xfm.loc.cc/2026/11/21/xfmpress-cli/) | `create` / `dev` / `build` / `new` / `clean` / `info` 全部选项 | 日常操作 |
+| [配置](https://xfm.loc.cc/2026/11/21/xfmpress-config/) | 配置文件查找顺序与所有字段的默认值 | 调整站点行为 |
+| [内容与 Markdown](https://xfm.loc.cc/2026/11/21/xfmpress-content/) | front-matter、目录约定、URL 规则、扩展语法 | 写内容 |
+| [模板语法](https://xfm.loc.cc/2026/11/21/xfmpress-templates/) | 变量、过滤器、控制结构、继承、模板上下文 | 改布局 |
+| [主题开发](https://xfm.loc.cc/2026/11/21/xfmpress-theme/) | 目录结构、布局与片段的职责、资源打包 | 做主题 |
+| [插件](https://xfm.loc.cc/2026/11/21/xfmpress-plugins/) | 钩子语义、自动加载、官方插件清单、自己写插件 | 扩能力 |
+| [构建与部署](https://xfm.loc.cc/2026/11/21/xfmpress-deploy/) | 增量缓存、子路径、GitHub Pages / Netlify / Nginx | 上线 |
+| [架构与性能](https://xfm.loc.cc/series/xfmpress%20%E6%BA%90%E7%A0%81%E6%B3%A8%E9%87%8A/) | 渲染管线、worker 池、缓存指纹、bench 读法（源码注释 18 篇） | 想搞懂原理 |
+| [版本记录](https://xfm.loc.cc/categories/changelog/) | 每个版本一篇，v0.1.1 以来的版本主线 | 评估升级 |
 
 ## 性能
 
@@ -117,11 +117,11 @@ npm i -g xfmpress      # 全局安装，然后直接使用 xfm 命令（Node ≥
 | `xfm clean` / `xfm info` | 清理产物 / 查看配置（含实际生效的部署目标） |
 | `xfm doctor [目录]` | 站点体检：Node 版本、配置、输出目录、`base`/`url`、主题与能力清单、插件（含 API / peer 版本）、内容、模板变量 lint、主题文案 i18n、站内死链一次查完。`--json` 输出结构化结果，`--no-links` 跳过死链扫描；只读，不写 `dist`，有 error 时退出码 1 |
 
-每个参数、退出码与别名见 [命令行](https://doc.lovou.pw/docs/xfmpress/cli/)。
+每个参数、退出码与别名见 [命令行](https://xfm.loc.cc/2026/11/21/xfmpress-cli/)。
 
 ## 配置示例（xfm.config.mjs）
 
-> 完整字段、默认值与配置文件查找顺序见 **[配置](https://doc.lovou.pw/docs/xfmpress/config/)**。
+> 完整字段、默认值与配置文件查找顺序见 **[配置](https://xfm.loc.cc/2026/11/21/xfmpress-config/)**。
 
 ```js
 export default {
@@ -321,7 +321,7 @@ export default {
 
 ### 官方插件
 
-插件手册（钩子语义、加载顺序、每个选项、编写方法）见 **[插件章节](https://doc.lovou.pw/docs/xfmpress/plugins/)**。
+插件手册（钩子语义、加载顺序、每个选项、编写方法）见 **[插件章节](https://xfm.loc.cc/2026/11/21/xfmpress-plugins/)**。
 
 **站点产物** —— 给爬虫和客户端读的文件：
 
@@ -402,7 +402,7 @@ module.exports = (site) => {
 
 ## 主题结构
 
-> 布局与片段的分工、资源打包、从零做一个主题：**[主题开发](https://doc.lovou.pw/docs/xfmpress/theme/)**。
+> 布局与片段的分工、资源打包、从零做一个主题：**[主题开发](https://xfm.loc.cc/2026/11/21/xfmpress-theme/)**。
 
 ### 安装主题
 
@@ -468,7 +468,7 @@ xfm/
 
 ## 部署
 
-> GitHub Pages、Netlify、Vercel、Nginx 与对象存储的上线步骤：**[构建与部署](https://doc.lovou.pw/docs/xfmpress/deploy/)**。
+> GitHub Pages、Netlify、Vercel、Nginx 与对象存储的上线步骤：**[构建与部署](https://xfm.loc.cc/2026/11/21/xfmpress-deploy/)**。
 
 `xfm build` 产出纯静态文件到 `dist/`，Nginx、对象存储、Vercel、Netlify、GitHub Pages 都能直接托管，不需要运行时。
 
