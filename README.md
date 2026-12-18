@@ -56,6 +56,7 @@ Benchmark: 4-core Windows machine, Node 22, 1,000 Chinese documents (~5 MB of HT
 | Render phase with warm cache | **1 ms** (1,001 pages) |
 | Render phase, 4 workers | **≈0.5 s** (1,000 pages) |
 | Dev hot rebuild of a single page | **2–7 ms** |
+| Dev save of one file (300 pages, incremental parse + change queue) | **≈30–40 ms** (308/309 pages served from the parse cache) |
 | Runtime footprint | plain static HTML + CSS, **zero JavaScript** |
 
 Per-stage timing (1,000 pages):
@@ -88,10 +89,14 @@ Four design decisions carry the performance:
 
 ## Features
 
-- **Themes**: `{% extend %}` / `{% block %}` template inheritance, `{% include %}` partials, `{# comments #}`, CSS-variable light/dark themes. Official themes are npm packages (`xfmpress-theme-*`); the core keeps `default`, `docs`, `butterfly` and `nav` as bundled fallbacks. `company` (enterprise product showcase) is the first npm-only theme; `enterprise` (B2B product catalog, ported from `hexo-theme-xongyi`) follows the same rule — neither is bundled into the core.
-- **Plugins**: six hooks (`extendContext` / `markdown` / `transformHtml` / `afterCollect` / `afterBuild` / `configureServer`). **Nothing is bundled with the core** — install plugins from npm like Hexo (`npm i -D xfm-plugin-rss`) and they load themselves; seventeen official ones live in [`packages/`](./packages).
+- **Themes**: `{% extend %}` / `{% block %}` template inheritance, `{% include %}` partials, `{# comments #}`, CSS-variable light/dark themes. Official themes are npm packages (`xfmpress-theme-*`); the core keeps `default`, `docs`, `butterfly` and `nav` as bundled fallbacks. `company` (enterprise product showcase) is the first npm-only theme; `enterprise` (B2B product catalog, ported from `hexo-theme-xongyi`) follows the same rule — neither is bundled into the core. `default` / `docs` / `butterfly` ship a `theme.json` capability manifest and `zh-CN` / `en` UI dictionaries under `i18n/`, read in templates through `t('key')`; all six themes declare a capability manifest.
+- **Plugins**: six hooks (`extendContext` / `markdown` / `transformHtml` / `afterCollect` / `afterBuild` / `configureServer`). **Nothing is bundled with the core** — install plugins from npm like Hexo (`npm i -D xfm-plugin-rss`) and they load themselves; eighteen official ones live in [`packages/`](./packages). Plugins declare the plugin API version they target through `apiVersion` (currently 1) and the loader rejects incompatible ones; `site.helpers` provides `slugify` / `html` / `imageUrl` and friends so plugins stop copy-pasting them.
 - **Content**: YAML front-matter, drafts, tag/category/series taxonomies, automatic prev/next, `weight` ordering, and relative `.md` links resolved automatically. Every term gets a real page at `/tags/<name>/`, `/categories/<name>/` and `/series/<name>/`, with encoded URLs written out as readable directories. The default theme also ships a category index (`/categories/`) and a year-grouped archive (`/archives/`), driven by the `indexes` config block and generated only when the theme provides the layout. The post sidebar table of contents highlights the section you are currently reading as you scroll.
-- **Developer experience**: `xfm dev` builds in memory with SSE hot reload (keeps your scroll position), hot-swaps CSS separately, and lists available routes on 404.
+- **Search & reading**: `xfm-plugin-search` writes `search.json` (split automatically into a manifest plus shards once the index exceeds `search.shardSize`, default 200 items, and fetched on demand by the Ctrl/⌘+K panel); code copy buttons, image zoom, reading progress and external links in new tabs are built into the themes.
+- **SEO & AI friendly**: `xfm-plugin-seo` injects canonical / Open Graph / Twitter Card / JSON-LD per page; `xfm-plugin-llms` writes `llms.txt` and `llms-full.txt`; `xfm-plugin-feed-json` serves JSON Feed 1.1. `xfm-plugin-related` scores posts by tags/category/series into `page.data.related` before rendering.
+- **Sub-path deploys**: `site.base` (e.g. `/blog/`) is applied once at the render exit, covering templates, Markdown links, sitemap, RSS, search index and the dev preview.
+- **Developer experience**: `xfm dev` builds in memory with SSE hot reload (keeps your scroll position), hot-swaps CSS separately, lists available routes on 404, and parses incrementally through a change queue — saving one file takes about 30–40 ms.
+- **Diagnostics**: `xfm doctor` checks Node version, config, output directory, `base` / `url`, theme and capability manifest, plugin API / peer versions, content, template variable lint, theme i18n dictionaries and internal dead links in one read-only pass — nothing is written to `dist`.
 - **Easy to migrate**: template syntax follows Nunjucks/Liquid conventions; config supports `.mjs/.js/.json`.
 
 ## Install
@@ -114,6 +119,7 @@ npm i -g xfmpress      # then use the xfm command (Node >= 18)
 | `xfm new [layout] "Title"` | New content — `post` (default) / `page` / `draft`; `--dir= --slug= --layout= --draft --force`, duplicate titles auto-number |
 | `xfm deploy [dir]` | Build and deploy per the `deploy` config: `type: 'git'` force-pushes `dist` as an orphan commit to a remote branch (GitHub Pages style), `type: 'local'` syncs `dist` to a local directory **outside the site** (copy changed, delete extraneous). `--no-build` deploys the existing `dist`; `--dry-run` skips the build and prints the plan only; `--message=` sets the commit message; `--force` confirms pushing to a source branch (`main` / `master` / `trunk`); `--keep` keeps extraneous files in local mode |
 | `xfm clean` / `xfm info` | Clean output / show config (including the effective `deploy` target) |
+| `xfm doctor [dir]` | Health check: Node version, config, output directory, `base`/`url`, theme and capability manifest, plugins (API / peer versions), content, template variable lint, theme text i18n and dead internal links. `--json` prints structured results, `--no-links` skips link scanning; read-only, exits 1 when anything is an error |
 
 Every flag, exit code and alias: [CLI chapter](https://doc.lovou.pw/docs/xfmpress/cli/).
 
@@ -138,7 +144,7 @@ export default {
   seo: { image: '/og.png', twitter: '@handle' }, // used by xfm-plugin-seo
   related: { limit: 3, minScore: 2 },   // used by xfm-plugin-related
   minify: { aggressive: false },        // used by xfm-plugin-minify; folds inter-tag newlines
-  search: { path: 'search.json' },      // used by xfm-plugin-search
+  search: { path: 'search.json', maxChars: 1500, shardSize: 200 }, // used by xfm-plugin-search; shards past shardSize items (0 / false disables)
   defaults: { layout: 'post.html' },
   pagination: { perPage: 9 },        // home + tag/category/series pages paginate at /page/2/...; add taxonomy:false to paginate the home only
   dataDir: 'data',                   // *.json / *.yaml / *.js under data/ → site.data; nested dirs → nested object
@@ -149,6 +155,7 @@ export default {
   },                                 // generated only if the theme has the layout
   workers: 0,                        // worker count; 0 = auto-calibrated
   server: { port: 4173 },
+  templates: { strict: false },      // strict templates: throw on variables missing from the context (off by default; doctor lint still warns)
 };
 ```
 
@@ -294,6 +301,8 @@ site: { lang: 'en', languages: ['en', 'zh-CN'] }
 - `xfm-plugin-related` only recommends posts in the same language.
 - `site.languages` and `site.defaultLang` are available in every template.
 
+**Theme text i18n**: a theme can ship its own UI strings in `i18n/<lang>.json` (nested JSON) and read them with `t('nav.search')` in templates, or with placeholders via `t('unit.minutes', { n: 3 })`. The dictionary is picked per page language: exact match → case / underscore normalized → primary language prefix (`zh` matches `zh-CN`) → `zh-CN` → `en`; a missing key falls back to `zh-CN` / `en`, and finally returns the key itself so untranslated strings stand out. Prefix keys such as `t('ui')` return the whole flattened group, which themes inject as `window.__XFM_I18N__` for client scripts (search panel, copy button). `default` / `docs` / `butterfly` ship `zh-CN` and `en` dictionaries; the i18n check in `xfm doctor` verifies every key referenced by templates exists in all dictionaries.
+
 ## Hook semantics
 
 | Hook | Arguments | Return value |
@@ -401,10 +410,7 @@ degrades gracefully instead of breaking the build.
 
 ## Writing a plugin
 
-A plugin is a module exporting `(site) => ({ name, ...hooks })`. Publish it as
-`xfm-plugin-<name>` and install it like any dependency, or drop it into `plugins/` inside the
-site. `site.helpers` exposes the URL and text utilities the official plugins use, so a plugin
-never has to reach into the generator internals:
+A plugin is a module exporting `(site) => ({ name, apiVersion: 1, ...hooks })`. `apiVersion` states the plugin API version it targets (the core's `API_VERSION` is 1; omitted means 1, and incompatible plugins are rejected with a clear message). Publish it as `xfm-plugin-<name>` and install it like any dependency, or drop it into `plugins/` inside the site. `site.helpers` exposes the URL, text and safe-HTML utilities the official plugins use — `normalizeBase` / `withBase` / `absoluteUrl` / `applyBase` / `imageUrl` (idempotent with `base`) / `plainText` / `markdownPlain` / `escapeHtml` / `html` (tagged template that escapes interpolations) / `slugify` / `localDay` — so a plugin never has to reach into the generator internals:
 
 ```js
 // plugins/reading-index.js — loaded automatically from plugins/
@@ -412,6 +418,7 @@ module.exports = (site) => {
   const { plainText, absoluteUrl } = site.helpers;
   return {
     name: 'reading-index',
+    apiVersion: 1,
     afterBuild(site) {
       const index = site.documents.map((d) => ({
         title: d.title,
@@ -450,18 +457,35 @@ keep working. New themes ship on npm only — they are no longer bundled into th
 themes/my-theme/
 ├── layouts/        # base.html (skeleton), index/post/page.html (extend base)
 ├── partials/       # reusable fragments (toc, cards, ...)
-└── assets/         # style.css and friends, copied to /assets/ on build
+├── assets/         # style.css and friends, copied to /assets/ on build
+├── i18n/           # optional: <lang>.json UI dictionaries, read via {{ t('key') }}
+└── theme.json      # optional: capability manifest and layout map (capabilities / layouts)
 ```
 
-Template context: `site.*` (site config and aggregated data), `page.*` (current page metadata), `content` (body HTML), `headings` (table of contents). Optional layouts `taxonomy.html`, `categories.html` and `archives.html` opt a theme into taxonomy, category-index and archive pages — if a layout is missing, the corresponding pages are simply not generated.
+Template context: `site.*` (site config and aggregated data), `page.*` (current page metadata), `content` (body HTML), `headings` (table of contents), `t(key, vars)` (theme text). Optional layouts `taxonomy.html`, `categories.html` and `archives.html` opt a theme into taxonomy, category-index and archive pages — if a layout is missing, the corresponding pages are simply not generated.
+
+**Theme capability manifest (`theme.json`)**: declares what the theme supports so the engine and `xfm doctor` no longer have to guess by grepping template sources:
+
+```json
+{
+  "name": "my-theme",
+  "capabilities": { "listing": true, "taxonomy": true, "archives": true, "toc": true, "search": true, "darkMode": true, "i18n": ["zh-CN", "en"] },
+  "layouts": { "index": "index.html", "post": "post.html", "page": "page.html" }
+}
+```
+
+Themes without `theme.json` keep the old source-probing behaviour.
+
+**Strict templates & lint**: undefined variables render as empty by default. Set `templates: { strict: true }` and a template that references a root variable missing from the context throws instead (with template name and variable name, on both the main thread and the worker path). `xfm doctor` statically scans layouts and partials and warns about undefined root variables whether strict is on or not (`set` / `for` / `loop` and function parameters are never flagged).
 
 ## Project layout
 
 ```
 xfm/
-├── bin/xfm.js         # CLI (build/dev/new/create/clean/info)
+├── bin/xfm.js         # CLI (build/dev/new/create/clean/info/doctor/deploy)
 ├── lib/engine/         # markdown / template / render / frontmatter / theme / plugins / site / worker / server / config
 ├── lib/cli/scaffold.js # create scaffolding
+├── lib/cli/doctor.js   # xfm doctor health check
 ├── packages/           # official plugins, published separately as xfm-plugin-*
 ├── themes/default/     # blog theme (light/dark)
 ├── themes/butterfly/   # blog theme styled after hexo-theme-butterfly
@@ -474,7 +498,7 @@ xfm/
 ├── examples/company/   # buildable enterprise showcase example
 ├── examples/enterprise/# buildable B2B product catalog example
 ├── bench/bench.js      # benchmark (per-stage timings)
-└── test/run.js         # 205 tests (zero dependencies)
+└── test/run.js         # 227 tests (zero dependencies)
 ```
 
 ## Deployment
@@ -490,7 +514,7 @@ This repository ships a ready-made GitHub Pages pipeline: `.github/workflows/pag
 ## Local development
 
 ```bash
-npm test               # 205 tests
+npm test               # 227 tests
 npm run bench          # 1,000-page benchmark (per-stage timings)
 npm run build:example  # build the example site
 npm run dev            # dev-server the example site

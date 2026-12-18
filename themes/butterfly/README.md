@@ -58,6 +58,11 @@ cover: /img/hello.jpg   # 建议根绝对路径或外链；Page Bundle 里可写
 | `taxonomy.html` | 单个分类/标签的文章列表 |
 | `collection.html` | 自定义集合列表页 |
 
+## 文案与能力
+
+- `i18n/zh-CN.json` 与 `i18n/en.json` 是界面文案词典，模板里用 `t('nav.search')` 取，按页面语言自动切换；`theme.json` 声明能力清单（listing / taxonomy / archives / toc / search / i18n 等）。
+- 搜索面板（`assets/search.js`）支持 `search.json` 分片清单与 `window.__XFM_I18N__` 文案。
+
 ## 与其它主题共存
 
 主题目录互不影响；切回默认主题把配置改回 `theme: 'default'` 即可（需要时先 `npm i -D xfmpress-theme-default`）。深浅色偏好存在 `localStorage`（键 `xfm-theme-butterfly`），跟随系统 `prefers-color-scheme`。

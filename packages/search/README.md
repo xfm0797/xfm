@@ -29,10 +29,19 @@ Writes `search.json` (title, summary, tags, first N characters of each page) and
 
 | | |
 | --- | --- |
-| Output | `search.json`, plus `site.search` in the template context |
-| Options | `search: { path, maxChars, hint }` — index path, body excerpt length (default 1500) and placeholder text. |
+| Output | `search.json` (or a manifest + shards), plus `site.search` in the template context |
+| Options | `search: { path, maxChars, hint, shardSize }` — index path, body excerpt length (default 1500), placeholder text and shard size (default 200; `0` / `false` disables sharding). |
 | Front-matter | `search: false` keeps a page out of the index. |
 | Hooks | see source |
+
+## Sharding
+
+Small sites keep a single `search.json` (`{ version: 1, count, items }`). Once the index exceeds
+`search.shardSize` items (default 200), `search.json` becomes a manifest
+(`{ version: 2, count, shardSize, shards }`) and the items move into `search-0.json`,
+`search-1.json`, …, which the theme's search panel fetches in order (showing load progress).
+Shards live next to the index path — `search.path: 'data/search.json'` produces
+`data/search-0.json`, … and a manifest that lists bare shard names.
 
 ## License
 

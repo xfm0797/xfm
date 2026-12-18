@@ -53,6 +53,7 @@ xfm build            # 生产构建
 | 增量缓存命中后渲染阶段 | **1 ms**（1001 页） |
 | 4 worker 渲染阶段 | **≈0.5 s**（1000 页） |
 | dev 热更新单页重建 | **2–7 ms** |
+| dev 单文件保存（300 篇，增量解析 + 变更队列） | **≈30–40 ms**（308/309 页命中解析缓存） |
 | 产物运行时 | 纯静态 HTML + CSS，**零 JavaScript 依赖** |
 
 分阶段耗时（1000 页）：
@@ -83,14 +84,15 @@ xfm build            # 生产构建
 
 ## 特性
 
-- **主题**：`{% extend %}` / `{% block %}` 模板继承、`{% include %}` 片段、`{# 注释 #}`、CSS 变量深浅色主题；`default`（博客）、`butterfly`（博客）、`docs`（侧栏文档）、`nav`（网址导航）、`company`（企业产品展示）与 `enterprise`（B2B 产品目录，移植自 hexo-theme-xongyi）六套主题各自独立发布 npm 包，前四套内核保留同名副本作回退，`company` 作为首个 npm-only 主题不进入内核包，`enterprise` 同样只发 npm。
-- **插件**：六个钩子（`extendContext` / `markdown` / `transformHtml` / `afterCollect` / `afterBuild` / `configureServer`）。**内核不带任何插件** —— 像 Hexo 一样从 npm 装（`npm i -D xfm-plugin-rss`），装了就自动生效；17 个官方插件在 [`packages/`](./packages) 里独立发布。
+- **主题**：`{% extend %}` / `{% block %}` 模板继承、`{% include %}` 片段、`{# 注释 #}`、CSS 变量深浅色主题；`default`（博客）、`butterfly`（博客）、`docs`（侧栏文档）、`nav`（网址导航）、`company`（企业产品展示）与 `enterprise`（B2B 产品目录，移植自 hexo-theme-xongyi）六套主题各自独立发布 npm 包，前四套内核保留同名副本作回退，`company` 作为首个 npm-only 主题不进入内核包，`enterprise` 同样只发 npm。`default` / `docs` / `butterfly` 带 `theme.json` 能力清单与 `zh-CN` / `en` 文案词典（`i18n/`），模板文案用 `t('key')` 取；六个主题都声明了能力清单。
+- **插件**：六个钩子（`extendContext` / `markdown` / `transformHtml` / `afterCollect` / `afterBuild` / `configureServer`）。**内核不带任何插件** —— 像 Hexo 一样从 npm 装（`npm i -D xfm-plugin-rss`），装了就自动生效；18 个官方插件在 [`packages/`](./packages) 里独立发布。插件用 `apiVersion` 声明自己针对的插件 API 版本（当前为 1），内核加载时校验兼容性；`site.helpers` 提供 `slugify` / `html` / `imageUrl` 等工具，插件不必各自复制。
 - **内容**：YAML front-matter、草稿、标签/分类/系列聚合、自动 prev/next、按 weight 排序、`.md` 相对链接自动解析。每个标签/分类/系列都会生成独立页面（`/tags/<name>/`、`/categories/<name>/`、`/series/<name>/`），URL 编码的路径会还原成可读的目录名。默认主题还带分类索引页（`/categories/`）与按年归档页（`/archives/`），由 `indexes` 配置项驱动，主题提供对应布局时才会生成。文章页右侧目录会跟随滚动高亮当前小节。列表分页生成真实静态页（`/page/2/`…，`pagination` 配置驱动）。
-- **搜索与阅读**：内置 `search` 插件生成 `search.json` 索引，主题带 Ctrl/⌘+K 搜索面板（纯前端筛选、零依赖）；代码块复制、图片点击放大、阅读进度条、外链新窗口均为主题自带的小交互。
+- **搜索与阅读**：内置 `search` 插件生成 `search.json` 索引，主题带 Ctrl/⌘+K 搜索面板（纯前端筛选、零依赖）；代码块复制、图片点击放大、阅读进度条、外链新窗口均为主题自带的小交互。大站点的索引按 `search.shardSize`（默认 200 条）自动拆成清单 + 分片，前端搜索面板按需顺序拉取，小站仍是单个 `search.json`。
 - **SEO 与 AI 友好**：`seo` 插件按页注入 canonical / Open Graph / Twitter Card / JSON-LD；`llms` 生成 `llms.txt` 与 `llms-full.txt`（按 llmstxt.org 约定）；`feed-json` 提供 JSON Feed 1.1。
 - **相关文章**：`related` 在渲染前按标签/分类/系列加权算好，写进 `page.data.related`，主题直接遍历。
 - **子路径部署**：`site.base`（如 `/blog/`）由引擎在渲染出口统一补前缀，模板/Markdown/sitemap/RSS 全部生效，dev 预览同样按前缀访问。
-- **开发体验**：`xfm dev` 内存构建 + SSE 热更新（保持滚动位置）、CSS 单独热替换、404 页列出可用路由。
+- **开发体验**：`xfm dev` 内存构建 + SSE 热更新（保持滚动位置）、CSS 单独热替换、404 页列出可用路由；编辑走增量解析缓存与变更队列，单文件保存约 30–40 ms。
+- **诊断**：`xfm doctor` 一次体检 Node 版本、配置、输出目录、`base` 与 `url`、主题与能力清单、插件 API / peer 版本、内容、模板变量 lint、主题文案 i18n 与站内死链，只读不写盘。
 - **易迁移**：模板语法兼容 Nunjucks/Liquid 习惯，配置文件支持 `.mjs/.js/.json`。
 
 ## 安装
@@ -113,6 +115,7 @@ npm i -g xfmpress      # 全局安装，然后直接使用 xfm 命令（Node ≥
 | `xfm new [布局] "标题"` | 新建内容：`post` 文章（默认）/ `page` 页面 / `draft` 草稿；`--dir= --slug= --layout= --draft --force`，同名自动追加编号 |
 | `xfm deploy [目录]` | 按 `deploy` 配置构建并部署：`type: 'git'` 把 dist 做成孤儿提交强推到远程分支（GitHub Pages 玩法），`type: 'local'` 把 dist 同步到**站点之外**的本地目录（变化覆盖、多余删除）。`--no-build` 直接部署现有产物；`--dry-run` 跳过构建、只打印计划；`--message=` 自定义提交信息；`--force` 确认强推 `main` / `master` / `trunk` 等源码分支；`--keep` 保留目标目录里的多余文件 |
 | `xfm clean` / `xfm info` | 清理产物 / 查看配置（含实际生效的部署目标） |
+| `xfm doctor [目录]` | 站点体检：Node 版本、配置、输出目录、`base`/`url`、主题与能力清单、插件（含 API / peer 版本）、内容、模板变量 lint、主题文案 i18n、站内死链一次查完。`--json` 输出结构化结果，`--no-links` 跳过死链扫描；只读，不写 `dist`，有 error 时退出码 1 |
 
 每个参数、退出码与别名见 [命令行](https://doc.lovou.pw/docs/xfmpress/cli/)。
 
@@ -137,7 +140,7 @@ export default {
   seo: { image: '/og.png', twitter: '@handle' }, // xfm-plugin-seo 用
   related: { limit: 3, minScore: 2 },   // xfm-plugin-related 用：数量与最低相关度
   minify: { aggressive: false },        // xfm-plugin-minify 用：aggressive 会折叠标签间换行
-  search: { path: 'search.json' },      // xfm-plugin-search 用
+  search: { path: 'search.json', maxChars: 1500, shardSize: 200 }, // xfm-plugin-search 用；超过 shardSize 条自动分片（0 / false 关闭）
   defaults: { layout: 'post.html' },
   pagination: { perPage: 9 },        // 首页 + 标签/分类/系列页都分页：/page/2/…；加 taxonomy:false 则只给首页分页
   dataDir: 'data',                   // data/ 下的 *.json / *.yaml / *.js → site.data；嵌套目录 → 嵌套对象
@@ -148,6 +151,7 @@ export default {
   },                                 // 主题提供对应布局时才会生成
   workers: 0,                        // worker 并发数；0=自动按任务量标定
   server: { port: 4173 },
+  templates: { strict: false },      // 模板 strict 模式：引用上下文里没有的变量时直接报错（默认关闭；doctor 的 lint 仍会警告）
 };
 ```
 
@@ -281,6 +285,8 @@ site: { lang: 'zh-CN', languages: ['zh-CN', 'en'] }
 - `xfm-plugin-related` 只在同一语言内推荐，不会把英文版本推给中文文章。
 - 所有模板都能访问 `site.languages` 与 `site.defaultLang`。
 
+**主题文案 i18n**：主题可以在 `i18n/<lang>.json` 放自己的界面文案（嵌套 JSON，模板里用 `t('nav.search')` 取，占位符用 `t('unit.minutes', { n: 3 })` 插值）。引擎按当前页语言挑词典：精确匹配 → 忽略大小写 / 下划线 → 主语言前缀（`zh` 命中 `zh-CN`）→ `zh-CN` → `en`；缺键回退到 `zh-CN` / `en`，再没有就返回键名本身（方便发现漏翻）。`t('ui')` 这类前缀键返回整组拍平的点分键对象，主题把它注入 `window.__XFM_I18N__` 供前端脚本（搜索面板、复制按钮）使用。`default` / `docs` / `butterfly` 三套主题自带 `zh-CN` 与 `en` 词典；`xfm doctor` 的 i18n 检查会核对模板引用到的词条在各语言词典里是否齐全。
+
 ## 钩子语义
 
 | 钩子 | 参数 | 返回值处理 |
@@ -373,7 +379,7 @@ export default {
 
 ## 编写插件
 
-插件就是导出 `(site) => ({ name, ...hooks })` 的模块。按 `xfm-plugin-<name>` 发布到 npm 即可被自动加载，也可以直接放进站点的 `plugins/` 目录。`site.helpers` 提供官方插件用的 URL 与文本工具，插件不必去 require 内核内部文件：
+插件就是导出 `(site) => ({ name, apiVersion: 1, ...hooks })` 的模块。`apiVersion` 声明插件针对的插件 API 版本（内核当前 `API_VERSION = 1`，缺省按 1 处理；不兼容会被拒绝加载并给出提示）。按 `xfm-plugin-<name>` 发布到 npm 即可被自动加载，也可以直接放进站点的 `plugins/` 目录。`site.helpers` 提供 URL、文本与安全 HTML 工具 —— `normalizeBase` / `withBase` / `absoluteUrl` / `applyBase` / `imageUrl`（已带 base 幂等）/ `plainText` / `markdownPlain` / `escapeHtml` / `html`（标签模板，插值自动转义）/ `slugify` / `localDay` —— 插件不必去 require 内核内部文件：
 
 ```js
 // plugins/reading-index.js —— 放进 plugins/ 目录即生效
@@ -381,6 +387,7 @@ module.exports = (site) => {
   const { plainText, absoluteUrl } = site.helpers;
   return {
     name: 'reading-index',
+    apiVersion: 1,
     afterBuild(site) {
       const index = site.documents.map((d) => ({
         title: d.title,
@@ -415,18 +422,35 @@ export default { theme: 'nav' };
 themes/my-theme/
 ├── layouts/        # base.html（骨架）、index/post/page.html（继承 base）
 ├── partials/       # 可复用片段（toc、卡片等）
-└── assets/         # style.css 等，构建时复制到站点 /assets/
+├── assets/         # style.css 等，构建时复制到站点 /assets/
+├── i18n/           # 可选：<lang>.json 界面文案词典，模板用 {{ t('key') }} 取
+└── theme.json      # 可选：能力清单与布局声明（capabilities / layouts）
 ```
 
-模板上下文：`site.*`（站点配置与聚合数据）、`page.*`（当前页元数据）、`content`（正文 HTML）、`headings`（目录）。可选布局 `taxonomy.html`、`categories.html`、`archives.html` 让主题获得标签聚合页、分类索引页与归档页——缺哪个布局就少生成哪类页面，不会报错。
+模板上下文：`site.*`（站点配置与聚合数据）、`page.*`（当前页元数据）、`content`（正文 HTML）、`headings`（目录）、`t(key, vars)`（主题文案）。可选布局 `taxonomy.html`、`categories.html`、`archives.html` 让主题获得标签聚合页、分类索引页与归档页——缺哪个布局就少生成哪类页面，不会报错。
+
+**主题能力清单（`theme.json`）**：声明主题支持哪些能力，引擎与 `xfm doctor` 不必再读模板源码猜：
+
+```json
+{
+  "name": "my-theme",
+  "capabilities": { "listing": true, "taxonomy": true, "archives": true, "toc": true, "search": true, "darkMode": true, "i18n": ["zh-CN", "en"] },
+  "layouts": { "index": "index.html", "post": "post.html", "page": "page.html" }
+}
+```
+
+老主题没有 `theme.json` 时回退到原来的模板源码探测，行为不变。
+
+**模板 strict 模式与 lint**：默认未定义变量渲染为空。在配置里开 `templates: { strict: true }` 后，模板引用上下文里没有的根变量会直接抛错（报错带模板名与变量名，主线程与 worker 两条渲染路径一致）。`xfm doctor` 会静态扫描 layouts / partials 里未定义的根变量并给出警告（无论 strict 是否开启；`set` / `for` / `loop` 与函数参数不会误报）。
 
 ## 目录
 
 ```
 xfm/
-├── bin/xfm.js         # CLI（build/dev/new/create/clean/info）
+├── bin/xfm.js         # CLI（build/dev/new/create/clean/info/doctor/deploy）
 ├── lib/engine/         # markdown / template / render / frontmatter / theme / plugins / site / worker / server / config
 ├── lib/cli/scaffold.js # create 脚手架
+├── lib/cli/doctor.js   # xfm doctor 体检
 ├── packages/           # 官方插件，各自以 xfm-plugin-* 独立发布
 ├── themes/default/     # 博客主题（深浅色）
 ├── themes/butterfly/   # 博客主题（仿 hexo-theme-butterfly）
@@ -439,7 +463,7 @@ xfm/
 ├── examples/company/   # 企业产品展示主题示例站点
 ├── examples/enterprise/# B2B 产品目录主题示例站点
 ├── bench/bench.js      # 基准测试（分阶段耗时）
-└── test/run.js         # 205 项测试（零依赖）
+└── test/run.js         # 227 项测试（零依赖）
 ```
 
 ## 部署
@@ -450,12 +474,12 @@ xfm/
 
 本仓库自带 GitHub Pages 流水线：`.github/workflows/pages.yml` 会在推送到 `main` 且改动涉及示例站、引擎或主题时，跑测试 → 构建 `examples/blog` → 部署产物。首次使用只需在 **Settings → Pages → Build and deployment → Source** 里选一次 **GitHub Actions**。
 
-> **项目页需要子路径前缀。** 站内 URL 目前生成为根绝对路径（`/posts/x/`），`site.base` 还没有作用到 URL 生成，所以从 `https://<user>.github.io/<repo>/` 访问时 CSS 和站内链接会 404。workflow 用 `scripts/pages-base.js` 在构建后补前缀；等 `site.base` 真正接入 URL 生成后，删掉这一步、直接在配置里写 `base` 即可。
+> **项目页需要子路径前缀。** 在配置里写 `site.base: '/<repo>/'` 即可：引擎在渲染出口统一给站内链接、`sitemap.xml`、`search.json` 补前缀（`applyBase` 幂等），本地 dev 也按同一前缀访问。
 
 ## 本地开发
 
 ```bash
-npm test               # 118 项测试
+npm test               # 227 项测试
 npm run bench          # 1000 页基准（分阶段耗时）
 npm run build:example  # 构建示例站点
 npm run dev            # 开发示例站点

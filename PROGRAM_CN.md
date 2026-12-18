@@ -1,4 +1,4 @@
-# xfmpress 0.4.25 —— 源码包
+# xfmpress 0.4.26 —— 源码包
 
 极致性能的 Node.js 静态站点生成器。**零运行时依赖**，不需要 `npm install` 就能直接运行。
 
@@ -12,7 +12,7 @@ cd xfmpress
 node bin/xfm.js --help               # 查看命令
 node bin/xfm.js build examples/blog  # 构建示例站点
 node bin/xfm.js dev examples/blog    # 本地预览（默认 http://127.0.0.1:4173/）
-node test/run.js                     # 跑 205 项测试
+node test/run.js                     # 跑 227 项测试
 node bench/bench.js 1000             # 1000 页性能基准
 ```
 
@@ -29,19 +29,19 @@ xfm --help
 
 ```
 xfmpress/
-├── bin/xfm.js            CLI 入口（build / dev / new / create / clean / info / deploy）
+├── bin/xfm.js            CLI 入口（build / dev / new / create / clean / info / doctor / deploy）
 ├── lib/
 │   ├── index.js           编程式 API（build / createSite）
-│   ├── cli/               站点脚手架与 CLI 命令（含 deploy.js）
+│   ├── cli/               站点脚手架与 CLI 命令（含 doctor.js / deploy.js）
 │   ├── engine/            核心引擎
 │   │   ├── markdown.js    线性扫描 Markdown 编译器 + 语法高亮
 │   │   ├── template.js    模板编译为 JS 函数
 │   │   ├── site.js        构建编排、增量缓存、worker 调度
 │   │   ├── render.js      渲染管线（主线程与 worker 共用）
 │   │   ├── worker.js      worker 线程渲染
-│   │   ├── theme.js       主题加载与继承
+│   │   ├── theme.js       主题加载、继承、能力清单与 i18n 词典
 │   │   ├── plugins.js     插件系统（钩子 + package.json 自动发现）
-│   │   ├── helpers.js     插件工具集（site.helpers：URL / 纯文本）
+│   │   ├── helpers.js     插件工具集（site.helpers：URL / 纯文本 / 安全 HTML / slugify）
 │   │   ├── frontmatter.js YAML 子集解析
 │   │   ├── paths.js       输出路径安全边界（统一 safeJoin / assertOutputDir）
 │   │   ├── config.js      配置加载与深合并
@@ -55,7 +55,7 @@ xfmpress/
 │   └── nav/               网址导航主题
 ├── examples/blog/         可运行的博客示例站点
 ├── examples/nav/          可运行的导航主题示例站点
-├── test/run.js            205 项测试
+├── test/run.js            227 项测试
 ├── bench/bench.js         性能基准
 ├── INSTALL.md / INSTALL_CN.md  安装与使用说明（英文 / 中文）
 └── README.md / README_CN.md    项目文档（英文 / 中文）

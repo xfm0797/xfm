@@ -23,3 +23,4 @@ export default {
 - 侧栏条目来自 `site.nav` 或内容目录的 front-matter，支持当前页高亮。
 - `layouts/` 与 `partials/` 为模板，`assets/` 里的 CSS/JS 会自动复制到站点 `dist/assets/`。
 - 搜索需要单独装 `xfm-plugin-search`（生成 `search.json` + Ctrl+K 面板）。
+- `i18n/zh-CN.json` 与 `i18n/en.json` 是界面文案词典，模板里用 `t('nav.search')` 取；`theme.json` 声明能力清单（`listing: false` 等）。

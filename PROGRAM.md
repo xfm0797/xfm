@@ -1,4 +1,4 @@
-# xfmpress 0.4.25 — source package
+# xfmpress 0.4.26 — source package
 
 An extremely fast static site generator for Node.js. **Zero runtime dependencies** — it runs straight from the source tree, no `npm install` required.
 
@@ -12,7 +12,7 @@ cd xfmpress
 node bin/xfm.js --help               # list commands
 node bin/xfm.js build examples/blog  # build the example site
 node bin/xfm.js dev examples/blog    # preview locally (http://127.0.0.1:4173/)
-node test/run.js                     # run the 205 tests
+node test/run.js                     # run the 227 tests
 node bench/bench.js 1000             # 1,000-page benchmark
 ```
 
@@ -29,17 +29,17 @@ Or reference it by path with `npm link` (handy while debugging).
 
 ```
 xfmpress/
-├── bin/xfm.js            CLI entry (build / dev / new / create / clean / info / deploy)
+├── bin/xfm.js            CLI entry (build / dev / new / create / clean / info / doctor / deploy)
 ├── lib/
 │   ├── index.js           programmatic API (build / createSite)
-│   ├── cli/               scaffolding and CLI commands (incl. deploy.js)
+│   ├── cli/               scaffolding and CLI commands (incl. doctor.js / deploy.js)
 │   ├── engine/            core engine
 │   │   ├── markdown.js    line-scanning Markdown compiler + syntax highlighting
 │   │   ├── template.js    templates compiled to JS functions
 │   │   ├── site.js        build orchestration, incremental cache, worker scheduling
 │   │   ├── render.js      render pipeline (shared by main thread and workers)
 │   │   ├── worker.js      worker-thread rendering
-│   │   ├── theme.js       theme loading and inheritance
+│   │   ├── theme.js       theme loading, inheritance, capability manifest and i18n dictionaries
 │   │   ├── plugins.js     plugin system (hooks + package.json auto-discovery)
 │   │   ├── helpers.js     plugin helper set exposed as site.helpers
 │   │   ├── frontmatter.js YAML subset parser
@@ -54,7 +54,7 @@ xfmpress/
 │   └── nav/               link-directory theme
 ├── examples/blog/         runnable blog example
 ├── examples/nav/          runnable nav-theme example
-├── test/run.js            205 tests
+├── test/run.js            227 tests
 ├── bench/bench.js         benchmark
 ├── INSTALL.md / INSTALL_CN.md  installation and usage (English / Chinese)
 └── README.md / README_CN.md    project docs (English / Chinese)
