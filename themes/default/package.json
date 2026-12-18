@@ -1,6 +1,6 @@
 {
   "name": "xfmpress-theme-default",
-  "version": "0.4.25",
+  "version": "0.4.27",
   "description": "Default blog theme for xfmpress — clean layouts with light/dark mode",
   "type": "commonjs",
   "files": [
@@ -36,7 +36,7 @@
   "author": "xfm0797",
   "license": "MIT",
   "peerDependencies": {
-    "xfmpress": ">=0.4.25"
+    "xfmpress": ">=0.4.27"
   },
   "peerDependenciesMeta": {
     "xfmpress": {
