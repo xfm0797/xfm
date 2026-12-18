@@ -2,19 +2,20 @@
 title: 更新日志
 layout: page.html
 type: page
-description: xfmpress 从 0.1.0 到 0.4.25 的全部版本记录，最新的在最前面。
+description: xfmpress 从 0.1.0 到 0.4.26 的全部版本记录，最新的在最前面。
 ---
 
 xfmpress 用 [语义化版本](https://semver.org/lang/zh-CN/)：补丁位从 `x.y.0` 一路滚到 `x.y.99`，再进 `x.y+1.0`（`0.4.99` → `0.5.0`）。新功能也走补丁位，所以版本号涨得比较快。英文原文在仓库的 `CHANGELOG.md`，本页随每次发版同步。
 
 ::: tip 当前版本
-**0.4.25** · 2026-12-17 · 主题拆成独立 npm 包（`xfmpress-theme-*`），装上的包优先于内核自带的回退副本。测试 205 项全绿。
+**0.4.26** · 2026-12-18 · 模板表达式沙箱加固、RSS / 搜索产物确定性、`applyBase` 覆盖补全、dev 重建不丢更新、围栏语言名转义。测试 210 项全绿。
 :::
 
 ## 版本一览
 
 | 版本 | 日期 | 类型 | 重点 |
 | --- | --- | --- | --- |
+| 0.4.26 | 2026-12-18 | 安全 | 模板表达式沙箱加固；产物确定性；`applyBase` 补 `srcset` / 内联 `url()`；dev 重建不丢更新 |
 | 0.4.25 | 2026-12-17 | 特性 | 主题拆成 npm 包 `xfmpress-theme-*`，安装优先、内核回退 |
 | 0.4.24 | 2026-12-06 | 特性 | 内置 nav 导航主题（favicons / OG / 提交入口）、独立页面留言 |
 | 0.4.23 | 2026-12-06 | 修复 | worker 与缓存路径的 TOC 一致；Markdown 危险协议过滤 |
@@ -46,6 +47,16 @@ xfmpress 用 [语义化版本](https://semver.org/lang/zh-CN/)：补丁位从 `x
 | 0.2.0 | 2026-11-04 | 特性 | Markdown 大补：引用式链接、脚注、Setext、缩进代码块 |
 | 0.1.1 | 2026-11-03 | 文档 | 文档中英成对；dev 端口统一 4173 |
 | 0.1.0 | 2026-11-02 | 首个版本 | 零依赖静态站点生成器 |
+
+## 0.4.26 · 2026-12-18
+
+以安全加固为主：模板表达式不再能碰到 Node 运行时，第三方主题没法在构建期读环境变量或执行任意代码。
+
+- 模板表达式的全局白名单只保留纯 ECMAScript 数据内置，`process` / `require` / `Function` / `globalThis` / `Buffer` / `eval` 等在编译期直接报 `TemplateError`；`constructor` / `__proto__` / `prototype` 同样拒绝（含 `a["constructor"]` 写法），堵死原型链逃逸。
+- Markdown 围栏语言名只保留 `[a-z0-9_+#.-]` 再进 `class` 属性，` ```js" onmouseover=… ` 无法再逃出属性。
+- RSS 的 `<lastBuildDate>` 与搜索索引的 `generated` 不再用 `new Date()`，改用 `SOURCE_DATE_EPOCH` 或全站最新内容时间：重复构建字节一致，未变化时不再重写（`xfm-plugin-rss` 0.4.4、`xfm-plugin-search` 0.4.3）。
+- `applyBase` 覆盖 `srcset` / `data-src` / `data-srcset` / `data-bg` 与内联 `style` 的 `url(/…)`，子路径部署下响应式图片与懒加载资源不再 404；前缀幂等，不重复叠加。
+- dev server 重建期间再次保存文件不再被吞：新增脏标记与排队，当前轮结束后自动补跑，返回的 promise 等包含本次变更的那一轮完成才 resolve。
 
 ## 0.4.25 · 2026-12-17
 
