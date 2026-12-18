@@ -219,6 +219,26 @@
     <textarea id="editorArea" spellcheck="false" wrap="off"></textarea>
   </dialog>
 
+  <dialog id="previewDialog" class="preview-dialog">
+    <div class="preview-head">
+      <div class="preview-title">
+        <strong id="previewTitle">站点预览</strong>
+        <span id="previewStatus"></span>
+      </div>
+      <div class="preview-tools">
+        <button class="ghost-btn small" id="previewReload" title="重新加载预览">↻ 刷新</button>
+        <button class="ghost-btn small" id="previewExternal" title="在系统浏览器中打开">↗ 浏览器</button>
+        <button class="ghost-btn small" id="previewStop" title="停止该站点的预览服务">■ 停止</button>
+        <button class="icon-btn" id="previewClose" title="关闭">×</button>
+      </div>
+    </div>
+    <div class="preview-address"><span id="previewUrl">—</span></div>
+    <div class="preview-stage">
+      <div class="preview-loading" id="previewLoading">正在加载预览…</div>
+      <iframe id="previewFrame" title="站点内嵌预览"></iframe>
+    </div>
+  </dialog>
+
   <script src="/app.js"></script>
 </body>
 </html>

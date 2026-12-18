@@ -274,6 +274,7 @@ button, input { font: inherit; }
   font-family: inherit;
 }
 .preview-link:hover { text-decoration: underline; }
+.preview-links { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 
 .empty { text-align: center; padding: 90px 20px; color: var(--muted); }
 .empty-icon { font-size: 54px; color: var(--accent); opacity: .55; }
@@ -492,8 +493,39 @@ dialog .dialog-check input[type="checkbox"] {
   tab-size: 2;
 }
 
+/* ---- embedded preview ---- */
+/* Only when open: setting display:flex on every dialog would defeat the UA's
+   dialog:not([open]) { display:none } rule. */
+dialog.preview-dialog[open] { display: flex; }
+dialog.preview-dialog {
+  width: min(1180px, calc(100vw - 40px));
+  height: min(820px, calc(100vh - 56px));
+  max-width: none; max-height: none;
+  padding: 0; overflow: hidden;
+  flex-direction: column;
+}
+.preview-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 20px; border-bottom: 1px solid var(--line);
+}
+.preview-title { display: flex; align-items: baseline; gap: 12px; font-size: 13px; word-break: break-all; }
+#previewStatus { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.preview-tools { display: flex; align-items: center; gap: 8px; flex: none; }
+.preview-tools .ghost-btn { padding: 7px 12px; font-size: 12px; }
+.preview-address {
+  padding: 7px 20px; font-size: 11.5px; color: var(--muted);
+  background: var(--surface-2); border-bottom: 1px solid var(--line); word-break: break-all;
+}
+.preview-stage { position: relative; flex: 1; min-height: 0; background: #fff; }
+#previewFrame { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+.preview-loading {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 12px; color: var(--muted); background: var(--surface-2);
+}
+
 @media (max-width: 760px) {
   .pkg-lists, .settings-grid { grid-template-columns: 1fr; }
   .tab-panel { padding: 16px; }
   .tabs { padding: 10px 16px 0; }
+  .preview-tools .ghost-btn { padding: 6px 8px; font-size: 11px; }
 }

@@ -10,6 +10,8 @@
   var lastEnvBusy = false;
   var envWarnDismissed = false;
   var deployTargetDetail = null;
+  var previewState = null;
+  var previewRetryTimer = null;
 
   var OFFICIAL_SITE = 'https://xfm.loc.cc';
   var $ = function (id) { return document.getElementById(id); };
@@ -125,7 +127,10 @@
 
   function renderSites() {
     var sites = state.sites || [];
-    $('workspaceLabel').textContent = '工作区：' + (state.settings.workspace || '—');
+    var scan = state.scan || {};
+    $('workspaceLabel').textContent = '工作区：' + (state.settings.workspace || '—') +
+      (scan.dirs ? ' · 扫描 ' + scan.dirs + ' 个目录' : '') +
+      (scan.truncated ? ' · 已限制扫描深度' : '');
     $('empty').hidden = sites.length > 0;
     $('siteGrid').innerHTML = sites.map(function (site) {
       var dev = runningDev(site.path);
@@ -149,7 +154,11 @@
           '" data-path="' + esc(site.path) + '">' + action[1] + '</button>';
       }).join('');
       var preview = dev
-        ? '<button class="preview-link" data-action="openurl" data-url="' + esc(dev.url) + '">打开预览 ↗</button>'
+        ? '<div class="preview-links">' +
+          '<button class="preview-link" data-action="preview" data-path="' + esc(site.path) +
+          '" data-url="' + esc(dev.url) + '">内嵌预览</button>' +
+          '<button class="preview-link" data-action="openurl" data-url="' + esc(dev.url) + '">浏览器打开 ↗</button>' +
+          '</div>'
         : '';
       return '<article class="site-card">' +
         '<div class="site-head"><div class="site-avatar">' + initials + '</div><div>' +
@@ -307,9 +316,10 @@
         esc(key) + '"></label>';
     }).join('');
     var expressions = (detail && detail.expressions) || [];
-    $('exprHint').textContent = expressions.length
-      ? '以下字段含表达式，请用「编辑配置文件」修改：' + expressions.join('、')
-      : '';
+    var sourceNote = detail && detail.configSource === 'text'
+      ? '（当前为文本回退解析，Node 引擎不可用时启用）' : '（由 xfmpress 引擎求值配置）';
+    $('exprHint').textContent = (expressions.length
+      ? '以下字段含表达式，请用「编辑配置文件」修改：' + expressions.join('、') : '') + sourceNote;
   }
 
   function renderFiles() {
@@ -378,7 +388,10 @@
   function renderDetail() {
     if (!detail) return;
     $('manageTitle').textContent = '站点管理 · ' + (detail.path || '').split('/').pop();
-    $('managePath').textContent = detail.path + (detail.configFile ? ' · ' + detail.configFile : '');
+    var source = detail.configSource === 'engine' ? '引擎求值' :
+      (detail.configSource === 'text' ? '文本回退' : '');
+    $('managePath').textContent = detail.path + (detail.configFile ? ' · ' + detail.configFile : '') +
+      (source ? ' · 配置解析：' + source : '');
     renderPackages();
     renderSettings();
     renderFiles();
@@ -579,6 +592,48 @@
     $('editorDialog').close();
   }
 
+  /* ---------------- embedded preview ---------------- */
+
+  // The dev server ignores the query string, so a stamp is enough to force a
+  // fresh load without touching the site's own URLs.
+  function previewFrameUrl(url, stamp) {
+    return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'xfm-preview=' + stamp;
+  }
+
+  function loadPreview() {
+    if (!previewState) return;
+    $('previewLoading').hidden = false;
+    $('previewStatus').textContent = '加载中…';
+    $('previewFrame').src = previewFrameUrl(previewState.url, Date.now());
+  }
+
+  function openPreview(url, path) {
+    if (!url) return;
+    previewState = { url: url, path: path || '' };
+    $('previewTitle').textContent = '站点预览 · ' + (path || '').split('/').pop();
+    $('previewUrl').textContent = url;
+    loadPreview();
+    if (!$('previewDialog').open) $('previewDialog').showModal();
+  }
+
+  function closePreview() {
+    clearTimeout(previewRetryTimer);
+    previewRetryTimer = null;
+    $('previewFrame').src = 'about:blank';
+    $('previewLoading').hidden = false;
+    previewState = null;
+    if ($('previewDialog').open) $('previewDialog').close();
+  }
+
+  async function stopPreviewFromPanel() {
+    if (!previewState || !previewState.path) return;
+    var res = await api('/api/stop', { path: previewState.path });
+    if (res.error) { toast(res.error, true); return; }
+    closePreview();
+    toast(res.message || '预览已停止');
+    await load();
+  }
+
   /* ---------------- content creation ---------------- */
 
   async function createContent(path) {
@@ -622,16 +677,20 @@
         result = await api('/api/openurl', { url: url });
         if (result.error) toast(result.error, true);
         break;
+      case 'preview':
+        openPreview(url, sitePath);
+        return;
       case 'dev':
       case 'stop':
         result = await api('/api/' + action, { path: sitePath });
         if (result.error) report(result, '');
         else {
           toast(result.message);
-          if (result.url) {
-            await api('/api/openurl', { url: result.url });
+          if (action === 'dev' && result.url) {
+            openPreview(result.url, sitePath);
             showLog('预览地址：' + result.url, false);
           }
+          if (action === 'stop' && previewState && previewState.path === sitePath) closePreview();
         }
         break;
       case 'new':
@@ -763,6 +822,20 @@
       if (action === 'clean' && !window.confirm('确定清理该站点的输出目录？')) return;
       perform(action, button.dataset.path, button.dataset.url);
     });
+
+    $('previewFrame').addEventListener('load', function () {
+      $('previewLoading').hidden = true;
+      $('previewStatus').textContent = '已加载';
+    });
+    $('previewReload').onclick = loadPreview;
+    $('previewExternal').onclick = async function () {
+      if (!previewState) return;
+      var res = await api('/api/openurl', { url: previewState.url });
+      if (res && res.error) toast(res.error, true);
+    };
+    $('previewStop').onclick = stopPreviewFromPanel;
+    $('previewClose').onclick = closePreview;
+    $('previewDialog').addEventListener('close', closePreview);
 
     setupWindowControls();
   }
