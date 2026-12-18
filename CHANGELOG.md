@@ -9,6 +9,8 @@ to `0.5.0`; the cycle repeats (`0.5.1` … `0.5.99` → `0.6.0`).
 
 ## [Unreleased]
 
+## [0.4.26] - 2026-12-18
+
 ### Added
 
 - **New `xfmpress-theme-company` theme** (npm-only): an enterprise product showcase theme with a
@@ -24,6 +26,37 @@ to `0.5.0`; the cycle repeats (`0.5.1` … `0.5.99` → `0.6.0`).
   `site.*` config; the search page consumes `xfm-plugin-search`'s `search.json`. Ships a favicon
   family, OG card, cover and screenshot, plus the buildable `examples/enterprise/` site.
   Excluded from the core pack with `files: ["!themes/enterprise"]`.
+
+### Security
+
+- **Template expressions can no longer reach the Node.js runtime**: the global allow-list in
+  `lib/engine/template.js` now contains only pure ECMAScript data built-ins. `process`, `require`,
+  `Function`, `globalThis`, `global`, `Buffer`, `eval`, timers and `fetch` used to be reachable
+  from `{{ … }}` (an npm-installed theme could read environment variables or run arbitrary code
+  at build time); they are now rejected at compile time with a `TemplateError`. `constructor`,
+  `__proto__` and `prototype` are rejected the same way, in expressions and string literals
+  alike, closing the `({}).constructor.constructor("return process")()` escape.
+- **Markdown fence language names can no longer break out of the `class` attribute**:
+  characters outside `[a-z0-9_+#.-]` are stripped before the name is written into
+  `<pre class="language-…">`.
+
+### Fixed
+
+- **Deterministic RSS and search output**: `feed.xml`'s `<lastBuildDate>` and `search.json`'s
+  `generated` no longer call `new Date()`; they use `SOURCE_DATE_EPOCH` when set, otherwise the
+  latest `updated`/`date` across the site (RSS omits the element when no dated content exists).
+  Unchanged builds now leave both files untouched (`stats.written === 0`) and outputs are
+  reproducible. **`xfm-plugin-rss` 0.4.4**, **`xfm-plugin-search` 0.4.3** — the RSS plugin also
+  accepts `rss: { limit }` at the top level, matching other plugins, while `site.rss.limit`
+  keeps working.
+- **`applyBase()` now covers `srcset`, `data-src`, `data-srcset`, `data-bg` and inline style
+  `url(/…)`**: previously only `href`/`src`/`poster`/`action` were prefixed, so responsive images
+  and lazily-loaded assets broke under a non-`/` `site.base`. Prefixing is idempotent (a path that
+  already carries the base is left alone) and `//cdn` URLs are still skipped.
+- **Dev server no longer drops edits made during a rebuild**: `rebuild()` now tracks a dirty flag
+  and queues a follow-up pass when a change arrives while a build is in flight (builds are
+  commonly longer than the 40 ms debounce window); the returned promise resolves after the pass
+  that includes the caller's change.
 
 ## [0.4.25] - 2026-12-17
 
